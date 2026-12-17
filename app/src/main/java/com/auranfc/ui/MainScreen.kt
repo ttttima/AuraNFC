@@ -1,20 +1,6 @@
 package com.auranfc.ui
 
-import android.Manifest
-import android.content.Intent
-import android.os.Build
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,74 +12,84 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.auranfc.core.ActivationResult
 import com.auranfc.core.AuraController
-import com.auranfc.core.AuraNotifications
 import com.auranfc.core.AuraState
 import com.auranfc.core.AuraStore
-import com.auranfc.core.NfcStatus
+import com.auranfc.core.DURATION_STEPS
 import com.auranfc.nfc.UrlNormalizer
 import com.auranfc.ui.theme.Aura
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+private val Grey = Color(0xFF8A8A93)
+private val DimGrey = Color(0xFF3A3A3A)
 
 @Composable
-fun MainScreen(state: AuraState, resumeTick: Int, onOpenSettings: () -> Unit) {
+fun MainScreen(state: AuraState) {
     val context = LocalContext.current
+    val store = remember(context) { AuraStore.get(context) }
     val haptics = LocalHapticFeedback.current
     val focus = LocalFocusManager.current
+    val live = state.isLive()
 
     var input by rememberSaveable { mutableStateOf(state.url.removePrefix("https://")) }
     var focused by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    val nfc = remember(resumeTick) { NfcStatus.of(context) }
-    val live = state.isLive()
+    var error by remember { mutableStateOf<String?>(null) }
+    var saved by remember { mutableStateOf(false) }
+    var step by rememberSaveable {
+        mutableIntStateOf(DURATION_STEPS.indexOf(state.durationSeconds).coerceAtLeast(0))
+    }
 
-    // Keep the field in sync when the URL changes elsewhere (Tasker, another screen).
+    // Keep the field in sync when the link changes elsewhere (Tasker).
     LaunchedEffect(state.url) {
-        if (!focused && UrlNormalizer.normalize(input) != state.url) input = state.url.removePrefix("https://")
+        if (!focused && state.url.isNotEmpty() && UrlNormalizer.normalize(input) != state.url) {
+            input = state.url.removePrefix("https://")
+        }
     }
-    LaunchedEffect(message) {
-        if (message != null) { delay(3200); message = null }
+    LaunchedEffect(saved) {
+        if (saved) { delay(2000); saved = false }
     }
 
-    val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-
-    fun commitUrl(): Boolean {
-        if (input.isBlank()) { message = "Enter a URL"; return false }
-        val saved = AuraController.setUrl(context, input)
-        if (saved == null) { message = "That doesn't look like a valid URL"; return false }
+    /** Normalizes and stores the typed link. Returns false (and shows the error) if invalid. */
+    fun save(): Boolean {
+        val url = AuraController.setUrl(context, input)
+        if (url == null) { error = "Invalid link"; saved = false; return false }
+        error = null
+        input = url.removePrefix("https://")
         return true
     }
 
@@ -104,157 +100,105 @@ fun MainScreen(state: AuraState, resumeTick: Int, onOpenSettings: () -> Unit) {
             return
         }
         focus.clearFocus()
-        if (!commitUrl()) return
-        message = when (AuraController.activate(context)) {
-            ActivationResult.Activated -> null
-            ActivationResult.NoUrl -> "Enter a URL"
-            ActivationResult.NfcDisabled -> "Turn on NFC to activate"
-            ActivationResult.NfcUnavailable -> "This phone can't emulate NFC tags"
-        }
-        if (Build.VERSION.SDK_INT >= 33 && !AuraNotifications.canPost(context) &&
-            AuraStore.get(context).consumeFirstNotificationPrompt()
-        ) {
-            notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        if (input.isNotBlank() && !save()) return
+        if (AuraController.activate(context) == ActivationResult.NoUrl) error = "Add a link first"
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Aura.Black)
             .safeDrawingPadding()
             .imePadding()
             .padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Header
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("AURA", style = MaterialTheme.typography.labelMedium, color = Aura.TextSecondary)
-            Text(" NFC", style = MaterialTheme.typography.labelMedium, color = Aura.TextTertiary)
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = Aura.TextSecondary)
-            }
-        }
-
-        AnimatedVisibility(
-            visible = nfc != NfcStatus.READY,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
-        ) {
-            NfcBanner(nfc) {
-                context.startActivity(Intent(Settings.ACTION_NFC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-        }
-
         Spacer(Modifier.weight(1f))
 
-        AuraOrb(
-            active = live,
-            expiresAt = state.expiresAt,
-            enabled = nfc == NfcStatus.READY || live,
-            onToggle = ::toggle,
-        )
+        AuraOrb(active = live, expiresAt = state.expiresAt, onToggle = ::toggle)
 
-        Spacer(Modifier.height(20.dp))
-        StatusLine(state = state, live = live, message = message)
+        Spacer(Modifier.height(24.dp))
 
-        Spacer(Modifier.weight(1f))
-
-        // URL input
-        val underline by animateColorAsState(
-            when {
-                focused -> Aura.Cyan
-                live -> Aura.Cyan.copy(alpha = 0.35f)
-                else -> Aura.Hairline
-            },
-            tween(300), label = "underline",
-        )
-        Text(
-            "URL",
-            style = MaterialTheme.typography.labelSmall,
-            color = if (focused) Aura.Cyan else Aura.TextTertiary,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth()) {
-            if (input.isEmpty()) {
-                Text("example.com", style = MaterialTheme.typography.bodyLarge, color = Aura.TextTertiary)
-            }
-            BasicTextField(
-                value = input,
-                onValueChange = { input = it.replace("\n", "") },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = Aura.TextPrimary),
-                cursorBrush = SolidColor(Aura.Cyan),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Uri,
-                    imeAction = ImeAction.Done,
-                    autoCorrectEnabled = false,
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Slider(
+                value = step.toFloat(),
+                onValueChange = {
+                    val i = it.roundToInt().coerceIn(0, DURATION_STEPS.lastIndex)
+                    if (i != step) {
+                        step = i
+                        store.setDurationSeconds(DURATION_STEPS[i])
+                    }
+                },
+                valueRange = 0f..DURATION_STEPS.lastIndex.toFloat(),
+                steps = DURATION_STEPS.size - 2,
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color.White,
+                    inactiveTrackColor = DimGrey,
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent,
                 ),
-                keyboardActions = KeyboardActions(onDone = {
-                    if (commitUrl()) message = "Saved"
-                    focus.clearFocus()
-                }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onFocusChanged {
-                        if (focused && !it.isFocused && input.isNotBlank()) commitUrl()
-                        focused = it.isFocused
-                    },
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                durationLabel(DURATION_STEPS[step]),
+                color = Color.White,
+                fontSize = 15.sp,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(64.dp),
             )
         }
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(underline))
-        Spacer(Modifier.height(36.dp))
-    }
-}
 
-@Composable
-private fun StatusLine(state: AuraState, live: Boolean, message: String?) {
-    val text = when {
-        message != null -> message
-        live && state.lastReadAt > 0 && System.currentTimeMillis() - state.lastReadAt < 60_000 ->
-            "Sent to a reader just now"
-        live -> "Hold another phone to the back of yours"
-        state.url.isEmpty() -> "Enter a URL below, then activate"
-        else -> state.url.removePrefix("https://")
-    }
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = if (message != null) Aura.Ice else Aura.TextSecondary,
-        textAlign = TextAlign.Center,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.fillMaxWidth().height(40.dp),
-    )
-}
+        Spacer(Modifier.weight(1f))
 
-@Composable
-private fun NfcBanner(status: NfcStatus, onOpen: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Aura.Surface)
-            .clickable(enabled = status == NfcStatus.DISABLED, onClick = onOpen)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(Aura.Danger))
-        Text(
-            if (status == NfcStatus.DISABLED) "NFC is off" else "NFC card emulation isn't available",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Aura.TextPrimary,
-            modifier = Modifier.weight(1f),
-        )
-        if (status == NfcStatus.DISABLED) {
-            Text("Turn on", style = MaterialTheme.typography.labelLarge, color = Aura.Cyan)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                Box(Modifier.fillMaxWidth()) {
+                    if (input.isEmpty()) Text("example.com", color = DimGrey, fontSize = 17.sp)
+                    BasicTextField(
+                        value = input,
+                        onValueChange = { input = it.replace("\n", ""); error = null; saved = false },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
+                        cursorBrush = SolidColor(Color.White),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Done,
+                            autoCorrectEnabled = false,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = {
+                            if (save()) saved = true
+                            focus.clearFocus()
+                        }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { focused = it.isFocused },
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(if (focused) Color.White else DimGrey))
+            }
+            Button(
+                onClick = {
+                    if (save()) saved = true
+                    focus.clearFocus()
+                },
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+            ) { Text("Save") }
+        }
+
+        Box(Modifier.fillMaxWidth().height(36.dp).padding(top = 8.dp)) {
+            when {
+                error != null -> Text(error!!, color = Aura.Danger, fontSize = 13.sp)
+                saved -> Text("Saved", color = Grey, fontSize = 13.sp)
+            }
         }
     }
+}
+
+private fun durationLabel(seconds: Int): String = when {
+    seconds == 0 -> "Always"
+    seconds < 60 -> "${seconds}s"
+    else -> "${seconds / 60} min"
 }

@@ -5,7 +5,6 @@ import android.content.Intent
 import android.util.Log
 import com.auranfc.core.ActivationResult
 import com.auranfc.core.AuraController
-import com.auranfc.core.AuraStore
 
 /** Executes an API intent. Shared by the broadcast receiver and the trampoline activity. */
 object AuraCommands {
@@ -19,13 +18,7 @@ object AuraCommands {
 
     fun handle(context: Context, intent: Intent): Outcome? {
         val app = context.applicationContext
-        val store = AuraStore.get(app)
         val action = intent.action ?: return null
-        val external = action.startsWith("com.auranfc.action.")
-        if (external && !store.current().externalControl) {
-            Log.w(TAG, "Ignored $action: external control is disabled in settings")
-            return Outcome.Failed("External control is disabled")
-        }
         val duration = AuraApi.durationFrom(intent.extras)
         val url = intent.getStringExtra(AuraApi.EXTRA_URL)
         if (url != null && (action == AuraApi.ACTION_ACTIVATE || action == AuraApi.ACTION_SET_URL)) {

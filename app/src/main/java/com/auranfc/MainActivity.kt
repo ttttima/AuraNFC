@@ -19,10 +19,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        val openSettings = intent?.action == ACTION_OPEN_SETTINGS ||
-            intent?.action == "android.service.quicksettings.action.QS_TILE_PREFERENCES"
         setContent {
-            AuraTheme { AuraRoot(startInSettings = openSettings) }
+            AuraTheme { AuraRoot() }
         }
     }
 
@@ -35,9 +33,5 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         ForegroundNfc.onPause(this)
         super.onPause()
-    }
-
-    companion object {
-        const val ACTION_OPEN_SETTINGS = "com.auranfc.internal.OPEN_SETTINGS"
     }
 }

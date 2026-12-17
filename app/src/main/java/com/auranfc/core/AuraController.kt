@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -48,7 +47,7 @@ object AuraController {
             NfcStatus.DISABLED -> return ActivationResult.NfcDisabled
             NfcStatus.READY -> Unit
         }
-        val seconds = durationSeconds ?: state.duration.seconds
+        val seconds = durationSeconds ?: state.durationSeconds
         val expiresAt = if (seconds > 0) System.currentTimeMillis() + seconds * 1000L else 0L
         store.setActive(true, expiresAt)
         scheduleExpiry(app, seconds)
@@ -91,18 +90,7 @@ object AuraController {
     fun onTagRead(context: Context, url: String) {
         val app = context.applicationContext
         AuraStore.get(app).markRead(System.currentTimeMillis())
-        main.post { AuraOverlay.showRead(app, url) }
-    }
-
-    /** Enables or disables the separate "Aura Toggle" launcher entry used for the side key. */
-    fun setSideKeyLauncher(context: Context, enabled: Boolean) {
-        AuraStore.get(context).setSideKeyLauncher(enabled)
-        context.packageManager.setComponentEnabledSetting(
-            ComponentName(context, AuraApi.TOGGLE_LAUNCHER_ALIAS),
-            if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            PackageManager.DONT_KILL_APP,
-        )
+        main.post { AuraOverlay.showRead(app) }
     }
 
     /** Clears stale "active" state left behind by an expiry that happened while we were dead. */
