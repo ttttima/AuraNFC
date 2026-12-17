@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Soft aura -->
+    <path android:pathData="M54,54m-34,0a34,34 0,1 1,68 0a34,34 0,1 1,-68 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="54"
+                android:gradientRadius="34"
+                android:type="radial">
+                <item android:color="#7000E5FF" android:offset="0" />
+                <item android:color="#302F7BFF" android:offset="0.55" />
+                <item android:color="#002F7BFF" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Black core -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M54,54m-17,0a17,17 0,1 1,34 0a17,17 0,1 1,-34 0" />
+    <!-- Luminous rim -->
+    <path
+        android:strokeWidth="2.2"
+        android:pathData="M54,54m-17,0a17,17 0,1 1,34 0a17,17 0,1 1,-34 0">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="37"
+                android:startY="37"
+                android:endX="71"
+                android:endY="71"
+                android:type="linear">
+                <item android:color="#FFB8F6FF" android:offset="0" />
+                <item android:color="#FF00E5FF" android:offset="0.5" />
+                <item android:color="#FF2F7BFF" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Inner spark -->
+    <path
+        android:fillColor="#FF00E5FF"
+        android:pathData="M54,54m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
+</vector>

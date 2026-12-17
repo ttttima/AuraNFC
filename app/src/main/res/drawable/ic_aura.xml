@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome glyph: a core dot radiating two arcs of signal. Used by the tile and notification. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,12m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M7.2,7.2A6.8,6.8 0,0 0,7.2 16.8M16.8,7.2A6.8,6.8 0,0 1,16.8 16.8" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeAlpha="0.55"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:pathData="M4.1,4.1A11.2,11.2 0,0 0,4.1 19.9M19.9,4.1A11.2,11.2 0,0 1,19.9 19.9" />
+</vector>
