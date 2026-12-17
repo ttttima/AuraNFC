@@ -1,8 +1,11 @@
 package com.auranfc.ui
 
 import android.Manifest
+import android.app.role.RoleManager
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -73,6 +76,9 @@ fun SettingsScreen(state: AuraState, resumeTick: Int, onBack: () -> Unit) {
     val overlayGranted = remember(resumeTick) { Settings.canDrawOverlays(context) }
     val notifGranted = remember(resumeTick) { AuraNotifications.canPost(context) }
     val nfc = remember(resumeTick) { NfcStatus.of(context) }
+    val assistantHeld = remember(resumeTick) {
+        context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
+    }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -152,16 +158,36 @@ fun SettingsScreen(state: AuraState, resumeTick: Int, onBack: () -> Unit) {
             }
 
             Section("Side key") {
+                LinkRow(
+                    "Press and hold side key",
+                    if (assistantHeld) {
+                        "Ready: AuraNFC is your digital assistant. Now set Side key › Press and hold › Digital assistant."
+                    } else {
+                        "Tap, then choose AuraNFC as the Digital assistant app"
+                    },
+                    status = if (assistantHeld) Status.OK else Status.OPTIONAL,
+                ) {
+                    openDefaultAssistantSettings(context)
+                }
+                Divider()
+                LinkRow(
+                    "Side key settings",
+                    "Advanced features › Side key › Press and hold › Digital assistant",
+                    status = Status.OPTIONAL,
+                ) {
+                    openSideKeySettings(context)
+                }
+                Divider()
                 SwitchRow(
                     "Aura Toggle shortcut",
                     "Adds an \"Aura Toggle\" app that switches the tag on or off instantly",
                     state.sideKeyLauncher,
                 ) { AuraController.setSideKeyLauncher(context, it) }
                 Note(
-                    "Android doesn't let apps intercept the side key. Closest supported options:\n" +
-                        "• Settings › Advanced features › Side key › Double press › Open app › Aura Toggle\n" +
-                        "• Press and hold: Good Lock › RegiStar › Side key press and hold › Open app › Aura Toggle\n" +
-                        "• The Quick Settings tile, or a Modes and Routines action",
+                    "Press and hold: with AuraNFC as the digital assistant, holding the side key toggles " +
+                        "the tag (this replaces Gemini/Bixby on that gesture). Holding the side key + " +
+                        "volume down still opens the power menu.\n" +
+                        "Double press: turn on Aura Toggle above, then Side key › Double press › Open app › Aura Toggle.",
                 )
             }
 
@@ -183,6 +209,40 @@ fun SettingsScreen(state: AuraState, resumeTick: Int, onBack: () -> Unit) {
                 color = Aura.TextTertiary,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             )
+        }
+    }
+}
+
+/** Opens the screen where the default digital assistant app is chosen. */
+private fun openDefaultAssistantSettings(context: Context) {
+    val candidates = listOf(
+        Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),
+        Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+        Intent(Settings.ACTION_SETTINGS),
+    )
+    startFirst(context, candidates)
+    Toast.makeText(context, "Choose Digital assistant app › AuraNFC", Toast.LENGTH_LONG).show()
+}
+
+/** Opens One UI's side key settings when available, else Advanced features or Settings. */
+private fun openSideKeySettings(context: Context) {
+    val candidates = listOf(
+        Intent().setClassName("com.android.settings", "com.android.settings.Settings\$FunctionKeySettingsActivity"),
+        Intent("com.samsung.settings.FUNCTION_KEY_SETTING"),
+        Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AdvancedFeaturesActivity"),
+        Intent(Settings.ACTION_SETTINGS),
+    )
+    startFirst(context, candidates)
+    Toast.makeText(context, "Side key › Press and hold › Digital assistant", Toast.LENGTH_LONG).show()
+}
+
+private fun startFirst(context: Context, intents: List<Intent>) {
+    for (intent in intents) {
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        } catch (_: ActivityNotFoundException) {
+        } catch (_: SecurityException) {
         }
     }
 }

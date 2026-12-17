@@ -1,6 +1,7 @@
 package com.auranfc.api
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import com.auranfc.core.AuraStore
@@ -13,9 +14,16 @@ import com.auranfc.core.AuraStore
 class ActionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The launcher alias arrives as MAIN/LAUNCHER: treat it as a toggle.
-        val intent = intent.takeUnless { it.action == null || it.action == android.content.Intent.ACTION_MAIN }
-            ?: intent.setAction(AuraApi.ACTION_SHORTCUT_TOGGLE)
+        // The launcher alias arrives as MAIN/LAUNCHER, and the side key's press-and-hold (with
+        // AuraNFC set as the default digital assistant) arrives as ASSIST: both toggle the tag.
+        val action = intent.action
+        val intent = if (action == null || action == Intent.ACTION_MAIN || action == Intent.ACTION_ASSIST ||
+            action == Intent.ACTION_VOICE_COMMAND
+        ) {
+            Intent(intent).setAction(AuraApi.ACTION_SHORTCUT_TOGGLE)
+        } else {
+            intent
+        }
         val outcome = AuraCommands.handle(this, intent)
         val overlayVisible = android.provider.Settings.canDrawOverlays(this) && AuraStore.get(this).current().showAura
         when (outcome) {

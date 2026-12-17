@@ -77,14 +77,17 @@ adb shell am broadcast -a com.auranfc.action.DEACTIVATE -p com.auranfc
 
 ## Samsung side key
 
-Android does not allow any third-party app to intercept the side (power) key's press-and-hold without root. On One UI it is reserved for Bixby or the power menu. The closest supported options:
+Apps can't read the side key directly, but Android lets *press and hold* launch the **default digital assistant**, and AuraNFC can be that assistant. Holding the side key then toggles the tag, with no root needed.
 
-1. In AuraNFC › Settings › Side key, turn on **Aura Toggle shortcut**. This adds a tiny "Aura Toggle" app that flips the tag on/off instantly without opening any UI.
-2. Then pick one:
-   - **Double press** (built in): Settings › Advanced features › Side key › Double press › **Open app** › *Aura Toggle*.
-   - **Press and hold** (Good Lock): install *Good Lock* from Galaxy Store › **RegiStar** › *Side key press and hold action* › Open app › *Aura Toggle*.
-   - **Quick Settings tile**: swipe down, tap *Aura NFC*.
-   - **Modes and Routines**: add an action "Open app › Aura Toggle", or send the intent via Tasker.
+**Press and hold (one-time setup, both rows are in AuraNFC › Settings › Side key):**
+1. **Press and hold side key**: opens Settings › Apps › Default apps › *Digital assistant app*. Choose **AuraNFC**.
+2. **Side key settings**: Settings › Advanced features › Side key › *Press and hold* › **Digital assistant**.
+
+Now holding the side key toggles AuraNFC, even on the lock screen. This replaces Gemini/Bixby on that gesture. Side key + volume down still opens the power menu.
+
+**Double press:** turn on **Aura Toggle shortcut** in AuraNFC settings, then Side key › *Double press* › Open app › **Aura Toggle**.
+
+Also available: the Quick Settings tile, and Modes and Routines / Tasker via the intent API.
 
 ## How it works
 
