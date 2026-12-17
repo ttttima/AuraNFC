@@ -4,7 +4,8 @@ package com.auranfc.nfc
  * NFC Forum Type 4 Tag (T4T Operation Specification v2.0) emulated over ISO 7816-4 APDUs.
  *
  * Implements the read-only NDEF Tag Application:
- *  1. SELECT NDEF Tag Application by name (AID D2760000850101)
+ *  1. SELECT NDEF Tag Application by name (AID D2760000850101, or the older ...0100, which is
+ *     answered the same way but with mapping version 1.0 in the capability container)
  *  2. SELECT Capability Container file (E103), READ BINARY it
  *  3. SELECT NDEF file (E104), READ BINARY NLEN, then the message in chunks
  *
@@ -22,6 +23,7 @@ class Type4Tag(
     private enum class File { NONE, CC, NDEF }
 
     private var appSelected = false
+    private var mappingVersion = MAPPING_V2
     private var selected = File.NONE
     private var ndefFile: ByteArray = ByteArray(0)
     private var ccFile: ByteArray = ByteArray(0)
@@ -57,20 +59,25 @@ class Type4Tag(
         val data = apdu.copyOfRange(5, 5 + lc)
         return when (p1) {
             0x04 -> selectApplication(data)
-            0x00 -> selectFile(data)
+            // 0x00 = select by file id (T4T 2.0); 0x02 = select EF under current DF (some readers).
+            0x00, 0x02 -> selectFile(data)
             else -> SW_WRONG_P1P2
         }
     }
 
     private fun selectApplication(aid: ByteArray): ByteArray {
         reset()
-        if (!aid.contentEquals(NDEF_AID)) return SW_FILE_NOT_FOUND
+        mappingVersion = when {
+            aid.contentEquals(NDEF_AID) -> MAPPING_V2
+            aid.contentEquals(NDEF_AID_V1) -> MAPPING_V1
+            else -> return SW_FILE_NOT_FOUND
+        }
         val current = urlProvider() ?: return SW_FILE_NOT_FOUND
         url = current
         val message = NdefUri.message(current)
         if (message.size + 2 > MAX_NDEF_FILE_SIZE) return SW_FILE_NOT_FOUND
         ndefFile = byteArrayOf((message.size ushr 8).toByte(), message.size.toByte()) + message
-        ccFile = capabilityContainer(ndefFile.size)
+        ccFile = capabilityContainer(ndefFile.size, mappingVersion)
         appSelected = true
         return SW_OK
     }
@@ -118,7 +125,14 @@ class Type4Tag(
         /** Largest NDEF file (NLEN + message) a T4T v2.0 short file can hold. */
         const val MAX_NDEF_FILE_SIZE = 0x7FFF
 
+        /** NDEF Tag Application, mapping version 2.0 (what current readers select first). */
         val NDEF_AID = hex("D2760000850101")
+        /** NDEF Tag Application, mapping version 1.0 (tried by some older readers). */
+        val NDEF_AID_V1 = hex("D2760000850100")
+
+        const val MAPPING_V2 = 0x20
+        const val MAPPING_V1 = 0x10
+
         val CC_FILE_ID = hex("E103")
         val NDEF_FILE_ID = hex("E104")
 
@@ -132,9 +146,9 @@ class Type4Tag(
         val SW_CLA_NOT_SUPPORTED = hex("6E00")
 
         /** Capability Container for a read-only NDEF file of [ndefFileSize] bytes. */
-        fun capabilityContainer(ndefFileSize: Int): ByteArray = byteArrayOf(
+        fun capabilityContainer(ndefFileSize: Int, mappingVersion: Int = MAPPING_V2): ByteArray = byteArrayOf(
             0x00, 0x0F,                 // CCLEN: 15 bytes
-            0x20,                       // mapping version 2.0
+            mappingVersion.toByte(),    // mapping version: 0x20 = 2.0, 0x10 = 1.0
             0x00, MAX_LE.toByte(),      // MLe: max R-APDU data size
             0x00, MAX_LE.toByte(),      // MLc: max C-APDU data size
             0x04, 0x06,                 // NDEF File Control TLV, length 6
@@ -146,5 +160,8 @@ class Type4Tag(
 
         fun hex(s: String): ByteArray =
             ByteArray(s.length / 2) { i -> s.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
+
+        /** Upper-case hex for logging, e.g. "00A4040007...". */
+        fun toHex(bytes: ByteArray): String = bytes.joinToString("") { "%02X".format(it) }
     }
 }

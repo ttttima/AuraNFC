@@ -18,8 +18,8 @@ class Type4TagTest {
         byteArrayOf(0x00, 0xB0.toByte(), (offset ushr 8).toByte(), offset.toByte(), le.toByte())
 
     /** Reads the NDEF message the way a real reader does: NLEN first, then MLe-sized chunks. */
-    private fun readMessage(tag: Type4Tag): ByteArray {
-        assertEquals("9000", sw(tag.process(selectApp)))
+    private fun readMessage(tag: Type4Tag, selectAppApdu: ByteArray = selectApp): ByteArray {
+        assertEquals("9000", sw(tag.process(selectAppApdu)))
         assertEquals("9000", sw(tag.process(selectCc)))
         val cc = data(tag.process(read(0, 15)))
         assertEquals(15, cc.size)
@@ -158,6 +158,64 @@ class Type4TagTest {
         tag.process(selectNdef)
         tag.process(read(0, 2))
         assertEquals(false, fired)
+    }
+
+    private val selectAppV1 = hex("00A4040007D276000085010000")
+
+    @Test
+    fun mappingV1AidReadsTheSameMessage() {
+        val url = "https://www.example.com/v1"
+        val tag = Type4Tag({ url })
+        assertArrayEquals(NdefUri.message(url), readMessage(tag, selectAppV1))
+    }
+
+    @Test
+    fun mappingV1CapabilityContainerAdvertisesVersion10() {
+        val url = "https://example.com"
+        val tag = Type4Tag({ url })
+        tag.process(selectAppV1)
+        tag.process(selectCc)
+        val cc = data(tag.process(read(0, 15)))
+        val fileSize = 2 + NdefUri.message(url).size
+        val expected = "000F10" + "%04X".format(Type4Tag.MAX_LE) + "%04X".format(Type4Tag.MAX_LE) +
+            "0406E104" + "%04X".format(fileSize) + "00FF"
+        assertEquals(expected, cc.joinToString("") { "%02X".format(it) })
+    }
+
+    @Test
+    fun selectingV2AfterV1GoesBackToVersion20() {
+        val tag = Type4Tag({ "https://a.io" })
+        tag.process(selectAppV1)
+        tag.process(selectApp)
+        tag.process(selectCc)
+        assertEquals(0x20, data(tag.process(read(0, 15)))[2].toInt() and 0xFF)
+    }
+
+    @Test
+    fun inactiveTagHidesTheV1Application() {
+        val tag = Type4Tag({ null })
+        assertEquals("6A82", sw(tag.process(selectAppV1)))
+    }
+
+    @Test
+    fun selectWithoutLeAcceptsV1Aid() {
+        val tag = Type4Tag({ "https://a.io" })
+        assertEquals("9000", sw(tag.process(hex("00A4040007D2760000850100"))))
+        assertEquals("9000", sw(tag.process(hex("00A4000002E103"))))
+    }
+
+    @Test
+    fun fileSelectByP1Equals02IsAccepted() {
+        val tag = Type4Tag({ "https://a.io" })
+        tag.process(selectApp)
+        assertEquals("9000", sw(tag.process(hex("00A4020C02E103"))))
+        assertEquals(15, data(tag.process(read(0, 15))).size)
+    }
+
+    @Test
+    fun toHexIsUpperCaseAndZeroPadded() {
+        assertEquals("00A40400", Type4Tag.toHex(hex("00A40400")))
+        assertEquals("", Type4Tag.toHex(ByteArray(0)))
     }
 
     @Test

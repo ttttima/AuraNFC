@@ -66,6 +66,15 @@ class AuraStore private constructor(context: Context) {
     fun setDurationSeconds(seconds: Int) = prefs.edit().putInt(KEY_DURATION, seconds).apply()
     fun markRead(at: Long) = prefs.edit().putLong(KEY_LAST_READ, at).apply()
 
+    /** True only the first time it is called, and only if the tile isn't already added. */
+    fun consumeTileOffer(): Boolean {
+        if (prefs.getBoolean(KEY_TILE_OFFERED, false) || prefs.getBoolean(KEY_TILE_ADDED, false)) return false
+        prefs.edit().putBoolean(KEY_TILE_OFFERED, true).apply()
+        return true
+    }
+
+    fun setTileAdded(added: Boolean) = prefs.edit().putBoolean(KEY_TILE_ADDED, added).apply()
+
     companion object {
         private const val KEY_URL = "url"
         private const val KEY_ACTIVE = "active"
@@ -74,6 +83,8 @@ class AuraStore private constructor(context: Context) {
         private const val KEY_KEEP_AURA = "keep_aura"
         private const val KEY_SHOW_AURA = "show_aura"
         private const val KEY_LAST_READ = "last_read"
+        private const val KEY_TILE_OFFERED = "tile_offered"
+        private const val KEY_TILE_ADDED = "tile_added"
 
         @Volatile private var instance: AuraStore? = null
 

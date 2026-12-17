@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.service.quicksettings.TileService
+import android.util.Log
 import com.auranfc.api.AuraIntentReceiver
 import com.auranfc.api.AuraApi
 import com.auranfc.nfc.UrlNormalizer
@@ -50,6 +51,7 @@ object AuraController {
         val seconds = durationSeconds ?: state.durationSeconds
         val expiresAt = if (seconds > 0) System.currentTimeMillis() + seconds * 1000L else 0L
         store.setActive(true, expiresAt)
+        Log.i("AuraNFC", "Tag ON url=${state.url} for ${if (seconds > 0) "${seconds}s" else "no time limit"}")
         scheduleExpiry(app, seconds)
         AuraNotifications.showActive(app, store.current())
         AuraOverlay.showActivated(app, store.current())
@@ -63,6 +65,7 @@ object AuraController {
         val store = AuraStore.get(app)
         val wasActive = store.current().active
         store.setActive(false, 0L)
+        Log.i("AuraNFC", "Tag OFF (url=${store.current().url}, wasActive=$wasActive)")
         cancelExpiry(app)
         AuraNotifications.cancelActive(app)
         if (wasActive) AuraOverlay.showDeactivated(app) else AuraOverlay.dismiss()

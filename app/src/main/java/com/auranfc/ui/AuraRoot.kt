@@ -22,6 +22,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.auranfc.core.AuraNotifications
 import com.auranfc.core.AuraStore
 import com.auranfc.core.NfcStatus
+import com.auranfc.tile.AuraTileService
 import com.auranfc.ui.theme.Aura
 
 /**
@@ -67,6 +69,16 @@ fun AuraRoot() {
     val nfc = remember(resumeTick) { NfcStatus.of(context) }
     val overlayAllowed = remember(resumeTick) { Settings.canDrawOverlays(context) }
     val notificationsAllowed = remember(resumeTick) { AuraNotifications.canPost(context) }
+
+    // Offer the Quick panel tile once, after the permission steps are done.
+    val permissionsDone = nfc == NfcStatus.READY &&
+        (overlayAllowed || overlaySkipped) &&
+        (notificationsAllowed || notificationsSkipped || Build.VERSION.SDK_INT < 33)
+    LaunchedEffect(permissionsDone) {
+        if (permissionsDone && Build.VERSION.SDK_INT >= 33 && store.consumeTileOffer()) {
+            AuraTileService.requestAdd(context)
+        }
+    }
 
     Box(Modifier.fillMaxSize().background(Aura.Black)) {
         when {
