@@ -9,6 +9,7 @@ import android.graphics.Color
 import com.auranfc.core.AuraController
 import com.auranfc.nfc.ForegroundNfc
 import com.auranfc.ui.AuraRoot
+import com.auranfc.update.UpdateChecker
 import com.auranfc.ui.theme.AuraTheme
 
 class MainActivity : ComponentActivity() {
@@ -28,6 +29,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         AuraController.reconcile(this)
         ForegroundNfc.onResume(this)
+        UpdateChecker.onForeground(this)
     }
 
     override fun onPause() {

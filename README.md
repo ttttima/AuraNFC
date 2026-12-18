@@ -31,6 +31,12 @@ Recommended one-time setup (Settings in AuraNFC):
 - **Notifications**: shows a countdown with a Stop button while active.
 - Phone **NFC** on (Settings › Connections › NFC and contactless payments).
 
+## Updates
+
+AuraNFC checks GitHub for a newer release itself (at most every 6 hours, when you open the app). If there is one, a small white "Update to vX.Y.Z" pill appears at the top. Tap it: the app downloads the APK, verifies its SHA-256 against `SHA256SUMS.txt` and installs it over the old version (Android may show its own Install dialog, and asks once to allow installs from AuraNFC).
+
+Alternatively, [Obtainium](https://github.com/ImranR98/Obtainium) can update it in the background: add `https://github.com/ttttima/AuraNFC` as an app.
+
 ## Use
 
 1. Enter a URL (`example.com` becomes `https://example.com`).

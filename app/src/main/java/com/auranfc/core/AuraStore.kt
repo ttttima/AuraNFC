@@ -85,6 +85,12 @@ class AuraStore private constructor(context: Context) {
 
     fun setTileAdded(added: Boolean) = prefs.edit().putBoolean(KEY_TILE_ADDED, added).apply()
 
+    /** When the update check last succeeded, and the releases/latest response it got. */
+    fun lastUpdateCheck(): Long = prefs.getLong(KEY_UPDATE_CHECKED_AT, 0L)
+    fun latestReleaseJson(): String? = prefs.getString(KEY_UPDATE_JSON, null)
+    fun setLatestRelease(json: String, checkedAt: Long) =
+        prefs.edit().putString(KEY_UPDATE_JSON, json).putLong(KEY_UPDATE_CHECKED_AT, checkedAt).apply()
+
     companion object {
         private const val KEY_URL = "url"
         private const val KEY_ACTIVE = "active"
@@ -96,6 +102,8 @@ class AuraStore private constructor(context: Context) {
         private const val KEY_ALLOW_EXTERNAL_URL = "allow_external_url"
         private const val KEY_OVERLAY_SKIPPED = "overlay_skipped"
         private const val KEY_NOTIFICATIONS_SKIPPED = "notifications_skipped"
+        private const val KEY_UPDATE_CHECKED_AT = "update_checked_at"
+        private const val KEY_UPDATE_JSON = "update_json"
         private const val KEY_TILE_OFFERED = "tile_offered"
         private const val KEY_TILE_ADDED = "tile_added"
 

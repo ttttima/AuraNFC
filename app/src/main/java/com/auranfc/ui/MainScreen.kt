@@ -1,6 +1,7 @@
 package com.auranfc.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,8 +33,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -55,6 +58,8 @@ import com.auranfc.core.AuraStore
 import com.auranfc.core.DURATION_STEPS
 import com.auranfc.nfc.UrlNormalizer
 import com.auranfc.ui.theme.Aura
+import com.auranfc.update.UpdateChecker
+import com.auranfc.update.UpdateInstaller
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -107,10 +112,13 @@ fun MainScreen(state: AuraState) {
         if (AuraController.activate(context) == ActivationResult.NoUrl) error = "Add a link first"
     }
 
+    val update by UpdateChecker.latest.collectAsStateWithLifecycle()
+    val updateStatus by UpdateInstaller.status.collectAsStateWithLifecycle()
+
+    Box(Modifier.fillMaxSize().background(Aura.Black)) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Aura.Black)
             .safeDrawingPadding()
             .imePadding()
             .padding(horizontal = 28.dp),
@@ -218,6 +226,30 @@ fun MainScreen(state: AuraState) {
                 ),
             )
         }
+    }
+
+    // One small pill at the top, only while a newer release exists. It floats over the layout.
+    update?.let { release ->
+        Text(
+            text = when (val s = updateStatus) {
+                is UpdateInstaller.Status.Downloading -> "Downloading… ${s.percent}%"
+                UpdateInstaller.Status.Failed -> "Update failed"
+                UpdateInstaller.Status.Idle -> "Update to v${release.version}"
+            },
+            color = Color.Black,
+            fontSize = 13.sp,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .safeDrawingPadding()
+                .padding(top = 12.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.White)
+                .clickable(enabled = updateStatus !is UpdateInstaller.Status.Downloading) {
+                    UpdateInstaller.start(context, release)
+                }
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
     }
 }
 
