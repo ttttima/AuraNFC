@@ -15,7 +15,8 @@ Built for the Samsung Galaxy S25 Ultra (One UI, Android 15 and later); works on 
 - **Quick Settings tile**: one tap on/off. Long-press opens settings.
 - **Intent API** for Tasker, MacroDroid, Bixby Routines, adb.
 - **App shortcuts** (long-press the icon): Activate / Deactivate.
-- **Side-key support** through an optional "Aura Toggle" launcher entry (see below).
+- **Hold volume down to share**: on only while the key is held (see below).
+- **Side-key support**: press and hold toggles the tag over any app (see below).
 - **Persistent URL**, survives restarts.
 - While AuraNFC is open (Android 15+), the phone's own NFC *reader* is paused so it acts purely as a tag. This makes phone-to-phone taps more reliable.
 
@@ -86,17 +87,15 @@ adb shell am broadcast -a com.auranfc.action.DEACTIVATE -p com.auranfc
 
 ## Samsung side key
 
-Apps can't read the side key directly, but Android lets *press and hold* launch the **default digital assistant**, and AuraNFC can be that assistant. Holding the side key then toggles the tag, with no root needed.
+Press and hold the side key to turn the tag on or off, **over any app, without leaving it**. AuraNFC is a digital assistant that draws nothing: it toggles the tag, you feel a click (one when on, two when off), and the app you were in stays in front.
 
-**Press and hold (one-time setup, both rows are in AuraNFC › Settings › Side key):**
-1. **Press and hold side key**: opens Settings › Apps › Default apps › *Digital assistant app*. Choose **AuraNFC**.
-2. **Side key settings**: Settings › Advanced features › Side key › *Press and hold* › **Digital assistant**.
+One-time setup:
+1. Settings › Apps › Choose default apps › **Digital assistant app** › **AuraNFC**. (If you picked AuraNFC there before v1.0.9, pick it again.)
+2. Settings › Advanced features › Side key › *Press and hold* › **Wake Digital assistant**.
 
-Now holding the side key toggles AuraNFC, even on the lock screen. This replaces Gemini/Bixby on that gesture. Side key + volume down still opens the power menu.
+This replaces Gemini/Bixby on that gesture. Side key + volume down still opens the power menu.
 
-**Double press:** turn on **Aura Toggle shortcut** in AuraNFC settings, then Side key › *Double press* › Open app › **Aura Toggle**.
-
-Also available: the Quick Settings tile, and Modes and Routines / Tasker via the intent API.
+Also available: the Quick Settings tile (it never opens another screen, it only shows a short message if the link is missing or NFC is off), and Modes and Routines / Tasker via the intent API.
 
 ## Hold volume down to share
 
@@ -105,7 +104,7 @@ Share only while you hold a key: hold **volume down** and the tag is on, let go 
 1. Turn on **Hold to share** on the main screen.
 2. Tap **Open** under it and turn on **AuraNFC** in Accessibility (Installed apps). If it's greyed out: App info › ⋮ › **Allow restricted settings**, then try again.
 
-Holding volume down for 0.4 s turns the tag on (with a tick); releasing it turns the tag off. A short press still lowers the volume. With Hold to share off, the volume keys work normally. AuraNFC's accessibility service only filters key events; it can't read the screen.
+Works anywhere (home screen, any app, the lock screen with the screen on). Holding volume down for 0.3 s turns the tag on, with no time limit and a tick. It stays on for exactly as long as you hold the key, however long that is, and turns off the moment you release it (another tick). A short press still lowers the volume. If the tag was already on from **Start** before you held the key, letting go leaves it as it was. With Hold to share off, the volume keys work normally. AuraNFC's accessibility service only filters key events; it can't read the screen and never opens an app.
 
 The side key can't do this: Android never tells apps when the side key is released, so it can only toggle (see above).
 
@@ -127,6 +126,8 @@ READ BINARY 2..n (chunks)       ──▶  D1 01 xx 55 <prefix> <url>   → brow
 - `core/AuraController.kt`: activation, expiry, notification, tile, aura
 - `overlay/`: the floating aura (`TYPE_APPLICATION_OVERLAY` + Compose)
 - `api/`: intent receiver, trampoline activity, shortcuts
+- `assist/`: the side-key digital assistant (toggles the tag, draws nothing)
+- `hold/`: hold volume down to share (accessibility service + pure state machine)
 
 ## Build
 

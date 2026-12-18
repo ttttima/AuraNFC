@@ -62,24 +62,57 @@ object AuraController {
         return ActivationResult.Activated
     }
 
-    /** True while the tag was turned on by holding the in-app button. */
+    /** True while the tag was turned on (or kept on) by holding a key or the in-app button. */
     @Volatile private var heldByHand = false
 
-    /** Hold-to-share press: tag on with no time limit until [endHold]. */
+    /** The state from before the hold, if the tag was already on (from Start, the tile ...). */
+    private var beforeHold: AuraState? = null
+
+    /**
+     * Hold-to-share press: tag on with no time limit until [endHold], whatever the slider says and
+     * whether or not it was already on. Nothing but [endHold] may turn it off meanwhile.
+     */
     fun startHold(context: Context): ActivationResult {
-        val result = activate(context, durationSeconds = 0, notify = false)
-        if (result == ActivationResult.Activated) heldByHand = true
+        if (heldByHand) return ActivationResult.Activated // already held; keep what the first hold saved
+        val app = context.applicationContext
+        val before = AuraStore.get(app).current().takeIf { it.isLive() }
+        // A tag that was already on keeps its notification; a plain hold doesn't need one.
+        val result = activate(app, durationSeconds = 0, notify = before != null)
+        if (result == ActivationResult.Activated) {
+            beforeHold = before
+            heldByHand = true
+        }
         return result
     }
 
-    /** Hold-to-share release (or cancel, or the app leaving the screen): tag off, but only if holding turned it on. */
+    /**
+     * Hold-to-share release (or cancel, or the app leaving the screen). Puts the tag back the way
+     * it was before the hold: off if the hold turned it on, otherwise on as it was.
+     */
     fun endHold(context: Context) {
         if (!heldByHand) return
         heldByHand = false
-        deactivate(context)
+        val app = context.applicationContext
+        val before = beforeHold
+        beforeHold = null
+        val now = System.currentTimeMillis()
+        when (holdRestore(before != null, before?.expiresAt ?: 0L, now)) {
+            HoldRestore.TURN_OFF -> deactivate(app)
+            HoldRestore.KEEP_UNLIMITED -> Unit
+            HoldRestore.RESTORE_TIMER -> {
+                val b = before!!
+                val store = AuraStore.get(app)
+                store.setActive(true, b.expiresAt, b.activatedAt)
+                scheduleExpiry(app, ((b.expiresAt - now + 999) / 1000).toInt())
+                AuraNotifications.showActive(app, store.current())
+            }
+        }
     }
 
     fun deactivate(context: Context) {
+        // Turning the tag off by any route ends a hold, so a later release can't turn it back on.
+        heldByHand = false
+        beforeHold = null
         val app = context.applicationContext
         val store = AuraStore.get(app)
         val wasActive = store.current().active
@@ -164,4 +197,18 @@ object AuraController {
     private fun refreshTile(context: Context) {
         TileService.requestListeningState(context, ComponentName(context, AuraTileService::class.java))
     }
+}
+
+/** What to do with the tag when a hold ends. */
+enum class HoldRestore { TURN_OFF, KEEP_UNLIMITED, RESTORE_TIMER }
+
+/**
+ * [wasOn]: the tag was already on when the hold began, with [previousExpiresAt] (0 = no limit).
+ * A timer that ran out during the hold means the tag is off now.
+ */
+fun holdRestore(wasOn: Boolean, previousExpiresAt: Long, now: Long): HoldRestore = when {
+    !wasOn -> HoldRestore.TURN_OFF
+    previousExpiresAt == 0L -> HoldRestore.KEEP_UNLIMITED
+    now < previousExpiresAt -> HoldRestore.RESTORE_TIMER
+    else -> HoldRestore.TURN_OFF
 }

@@ -3,53 +3,27 @@ package com.auranfc.api
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.widget.Toast
-import com.auranfc.core.AuraStore
 
 /**
- * Invisible trampoline: launcher shortcuts, the "NFC tag toggle" launcher entry (for the Samsung
- * side key via Settings or Good Lock RegiStar) and start-activity automation land here.
- * It runs the command and finishes before drawing anything.
+ * Invisible trampoline for launcher shortcuts, the "NFC tag toggle" launcher entry and
+ * start-activity automation (Tasker). It runs the command and finishes before drawing anything.
+ *
+ * The side key does not come through here: AuraNFC is a voice-interaction service (see assist/),
+ * which toggles the tag without starting any activity.
  */
 class ActionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The launcher alias arrives as MAIN/LAUNCHER, and the side key's press-and-hold (with
-        // AuraNFC set as the default digital assistant) arrives as ASSIST: both toggle the tag.
+        // The launcher alias arrives as MAIN/LAUNCHER and toggles the tag.
         val action = intent.action
-        val intent = if (action == null || action == Intent.ACTION_MAIN || action == Intent.ACTION_ASSIST ||
-            action == Intent.ACTION_VOICE_COMMAND
-        ) {
+        val intent = if (action == null || action == Intent.ACTION_MAIN) {
             Intent(intent).setAction(AuraApi.ACTION_SHORTCUT_TOGGLE)
         } else {
             intent
         }
-        val outcome = AuraCommands.handle(this, intent)
-        val overlayVisible = android.provider.Settings.canDrawOverlays(this) && AuraStore.get(this).current().showAura
-        when (outcome) {
-            is AuraCommands.Outcome.Failed -> Toast.makeText(this, outcome.message, Toast.LENGTH_SHORT).show()
-            is AuraCommands.Outcome.Ok -> {
-                if (!overlayVisible) Toast.makeText(this, outcome.message, Toast.LENGTH_SHORT).show()
-                // The overlay is hidden on the lock screen, so confirm with a tap you can feel.
-                outcome.tagOn?.let { vibrate(on = it) }
-            }
-            null -> Unit
-        }
+        ToggleFeedback.give(this, AuraCommands.handle(this, intent))
         finish()
         overridePendingTransitionCompat()
-    }
-
-    /** One click when the tag turned on, a double click when it turned off. */
-    private fun vibrate(on: Boolean) {
-        val vibrator = getSystemService(Vibrator::class.java) ?: return
-        if (!vibrator.hasVibrator()) return
-        vibrator.vibrate(
-            VibrationEffect.createPredefined(
-                if (on) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_DOUBLE_CLICK,
-            ),
-        )
     }
 
     @Suppress("DEPRECATION")

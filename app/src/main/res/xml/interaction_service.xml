@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AuraNFC as a digital assistant that only toggles the NFC tag (no UI, no voice). -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:sessionService="com.auranfc.assist.AuraSessionService"
+    android:recognitionService="com.auranfc.assist.AuraRecognitionService"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="true" />

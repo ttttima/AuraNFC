@@ -49,12 +49,6 @@
             android:showWhenLocked="true"
             android:taskAffinity=""
             android:theme="@style/Theme.AuraNFC.Invisible">
-            <!-- Makes AuraNFC selectable as the default digital assistant, so holding the
-                 side key (Side key › Press and hold › Digital assistant) toggles the tag. -->
-            <intent-filter>
-                <action android:name="android.intent.action.ASSIST" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
             <intent-filter>
                 <action android:name="com.auranfc.action.ACTIVATE" />
                 <action android:name="com.auranfc.action.DEACTIVATE" />
@@ -107,6 +101,35 @@
             <meta-data
                 android:name="android.service.quicksettings.ACTIVE_TILE"
                 android:value="false" />
+        </service>
+
+        <!-- Side key press-and-hold: AuraNFC as the "Digital assistant app". Toggles the tag with no UI. -->
+        <service
+            android:name=".assist.AuraVoiceService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/interaction_service" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".assist.AuraSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+
+        <service
+            android:name=".assist.AuraRecognitionService"
+            android:exported="true"
+            android:label="@string/app_name"
+            tools:ignore="ExportedService">
+            <intent-filter>
+                <action android:name="android.speech.RecognitionService" />
+            </intent-filter>
         </service>
 
         <!-- Hold volume down to share. Filters key events only (see res/xml/hold_key_service.xml). -->

@@ -1,19 +1,15 @@
 package com.auranfc.tile
 
-import android.annotation.SuppressLint
-import android.app.PendingIntent
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import com.auranfc.MainActivity
+import android.widget.Toast
 import com.auranfc.R
 import com.auranfc.core.AuraController
 import com.auranfc.core.AuraStore
@@ -67,13 +63,13 @@ class AuraTileService : TileService() {
         when (NfcStatus.of(this)) {
             NfcStatus.UNAVAILABLE -> return
             NfcStatus.DISABLED -> if (!live) {
-                openAndCollapse(Intent(Settings.ACTION_NFC_SETTINGS))
+                toast("Turn on NFC first")
                 return
             }
             NfcStatus.READY -> Unit
         }
         if (!live && state.url.isEmpty()) {
-            openAndCollapse(Intent(this, MainActivity::class.java))
+            toast("Set a link in AuraNFC first")
             return
         }
         // No unlockAndRun: emulation is allowed from the lock screen.
@@ -114,20 +110,8 @@ class AuraTileService : TileService() {
         return if (s >= 60) "%d:%02d".format(s / 60, s % 60) else "${s}s"
     }
 
-    // The Intent overload is only used below API 34, where the PendingIntent one doesn't exist.
-    @SuppressLint("StartActivityAndCollapseDeprecated")
-    private fun openAndCollapse(intent: Intent) {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (Build.VERSION.SDK_INT >= 34) {
-            val pending = PendingIntent.getActivity(
-                this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            startActivityAndCollapse(pending)
-        } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
-        }
-    }
+    // The tile never opens another screen, so the app you are in stays in front.
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     companion object {
         /** Shows the system "Add to Quick panel?" dialog (Android 13+). */

@@ -17,68 +17,57 @@ import com.auranfc.core.AuraController
 import com.auranfc.core.AuraStore
 
 /**
- * Hold volume down to share: while "Hold to share" is on, holding volume-down for [HOLD_MS] turns
- * the tag on and releasing it turns it off. A short press still lowers the volume.
+ * Hold volume down to share: while "Hold to share" is on, holding volume-down for 300 ms turns the
+ * tag on (no time limit) and releasing it turns the tag back off. A short press still lowers the
+ * volume. The logic lives in [HoldKeyMachine]; this class only connects it to Android.
  *
- * The side (power) key can't do this: apps never see it being released. This service only filters
- * key events; it reads no window content and performs no gestures.
+ * Everything happens right here: this service never starts an activity, so the app in front stays
+ * in front. The side (power) key can't do this: apps never see it being released. The service only
+ * filters key events; it reads no window content and performs no gestures.
  */
 class HoldKeyService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
+    private var pending: Runnable? = null
 
-    /** A volume-down press this service took over (consumed). */
-    private var pressed = false
-    /** The press lasted [HOLD_MS], so releasing it must not lower the volume. */
-    private var longPress = false
-    /** The long press turned the tag on. */
-    private var holding = false
+    private val machine = HoldKeyMachine(
+        scheduler = object : HoldScheduler {
+            override fun postDelayed(delayMs: Long, action: () -> Unit) {
+                cancel()
+                val run = Runnable { pending = null; action() }
+                pending = run
+                handler.postDelayed(run, delayMs)
+            }
 
-    private val onLongPress = Runnable {
-        if (!pressed) return@Runnable
-        longPress = true
-        if (AuraController.startHold(this) == ActivationResult.Activated) {
-            holding = true
-            tick()
-        }
-    }
+            override fun cancel() {
+                pending?.let(handler::removeCallbacks)
+                pending = null
+            }
+        },
+        actions = object : HoldActions {
+            override fun holdStart(): Boolean {
+                val on = AuraController.startHold(this@HoldKeyService) == ActivationResult.Activated
+                if (on) tick()
+                return on
+            }
+
+            override fun holdEnd() {
+                AuraController.endHold(this@HoldKeyService)
+                tick()
+            }
+
+            override fun shortPress() = lowerVolume()
+        },
+    )
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) return false
         return when (event.action) {
-            KeyEvent.ACTION_DOWN -> when {
-                pressed -> true // key repeat while held
-                event.repeatCount > 0 -> false // a press that started before we were interested
-                !AuraStore.get(this).current().holdToShare -> false
-                else -> {
-                    pressed = true
-                    longPress = false
-                    handler.postDelayed(onLongPress, HOLD_MS)
-                    true
-                }
-            }
-            KeyEvent.ACTION_UP -> {
-                if (!pressed) return false
-                handler.removeCallbacks(onLongPress)
-                pressed = false
-                when {
-                    holding -> release()
-                    // Short press: we swallowed the key, so do what it would have done.
-                    !longPress && !event.isCanceled -> lowerVolume()
-                }
-                longPress = false
-                true
-            }
+            KeyEvent.ACTION_DOWN ->
+                machine.onDown(event.repeatCount, enabled = AuraStore.get(this).current().holdToShare)
+            KeyEvent.ACTION_UP -> machine.onUp(cancelled = event.isCanceled)
             else -> false
         }
-    }
-
-    /** Tag off, if this service's hold turned it on. */
-    private fun release() {
-        if (!holding) return
-        holding = false
-        AuraController.endHold(this)
-        tick()
     }
 
     private fun lowerVolume() {
@@ -94,30 +83,21 @@ class HoldKeyService : AccessibilityService() {
         if (vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
     }
 
-    private fun reset() {
-        handler.removeCallbacks(onLongPress)
-        pressed = false
-        longPress = false
-        release()
-    }
-
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
 
-    override fun onInterrupt() = reset()
+    override fun onInterrupt() = machine.reset()
 
     override fun onUnbind(intent: Intent?): Boolean {
-        reset()
+        machine.reset()
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
-        reset()
+        machine.reset()
         super.onDestroy()
     }
 
     companion object {
-        const val HOLD_MS = 400L
-
         /** True if the user turned this service on in Accessibility settings. */
         fun isEnabled(context: Context): Boolean {
             val me = ComponentName(context, HoldKeyService::class.java)
