@@ -15,6 +15,8 @@ data class AuraState(
     val active: Boolean,
     /** Epoch millis when emulation stops, or 0 for indefinite. */
     val expiresAt: Long,
+    /** Epoch millis when the tag was last turned on, or 0 if unknown. (expiresAt - activatedAt) is the total length. */
+    val activatedAt: Long,
     val durationSeconds: Int,
     val keepAuraVisible: Boolean,
     val showAura: Boolean,
@@ -55,6 +57,7 @@ class AuraStore private constructor(context: Context) {
         url = prefs.getString(KEY_URL, "") ?: "",
         active = prefs.getBoolean(KEY_ACTIVE, false),
         expiresAt = prefs.getLong(KEY_EXPIRES_AT, 0L),
+        activatedAt = prefs.getLong(KEY_ACTIVATED_AT, 0L),
         durationSeconds = prefs.getInt(KEY_DURATION, DEFAULT_DURATION_SECONDS)
             .takeIf { it in DURATION_STEPS } ?: DEFAULT_DURATION_SECONDS,
         keepAuraVisible = prefs.getBoolean(KEY_KEEP_AURA, true),
@@ -67,8 +70,12 @@ class AuraStore private constructor(context: Context) {
 
     fun setUrl(url: String) = prefs.edit().putString(KEY_URL, url).apply()
 
-    fun setActive(active: Boolean, expiresAt: Long) =
-        prefs.edit().putBoolean(KEY_ACTIVE, active).putLong(KEY_EXPIRES_AT, expiresAt).commit()
+    fun setActive(active: Boolean, expiresAt: Long, activatedAt: Long = 0L) =
+        prefs.edit()
+            .putBoolean(KEY_ACTIVE, active)
+            .putLong(KEY_EXPIRES_AT, expiresAt)
+            .putLong(KEY_ACTIVATED_AT, activatedAt)
+            .commit()
 
     fun setDurationSeconds(seconds: Int) = prefs.edit().putInt(KEY_DURATION, seconds).apply()
     fun markRead(at: Long) = prefs.edit().putLong(KEY_LAST_READ, at).apply()
@@ -95,6 +102,7 @@ class AuraStore private constructor(context: Context) {
         private const val KEY_URL = "url"
         private const val KEY_ACTIVE = "active"
         private const val KEY_EXPIRES_AT = "expires_at"
+        private const val KEY_ACTIVATED_AT = "activated_at"
         private const val KEY_DURATION = "duration_s"
         private const val KEY_KEEP_AURA = "keep_aura"
         private const val KEY_SHOW_AURA = "show_aura"

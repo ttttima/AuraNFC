@@ -49,8 +49,9 @@ object AuraController {
             NfcStatus.READY -> Unit
         }
         val seconds = durationSeconds ?: state.durationSeconds
-        val expiresAt = if (seconds > 0) System.currentTimeMillis() + seconds * 1000L else 0L
-        store.setActive(true, expiresAt)
+        val now = System.currentTimeMillis()
+        val expiresAt = if (seconds > 0) now + seconds * 1000L else 0L
+        store.setActive(true, expiresAt, activatedAt = now)
         Log.i("AuraNFC", "Tag ON url=${state.url} for ${if (seconds > 0) "${seconds}s" else "no time limit"}")
         scheduleExpiry(app, seconds)
         AuraNotifications.showActive(app, store.current())

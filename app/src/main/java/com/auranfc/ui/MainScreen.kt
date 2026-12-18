@@ -126,7 +126,7 @@ fun MainScreen(state: AuraState) {
     ) {
         Spacer(Modifier.weight(1f))
 
-        AuraOrb(active = live, expiresAt = state.expiresAt, onToggle = ::toggle)
+        AuraOrb(active = live, expiresAt = state.expiresAt, activatedAt = state.activatedAt, onToggle = ::toggle)
 
         Spacer(Modifier.height(24.dp))
 
