@@ -28,6 +28,22 @@ class UpdateCheckerTest {
         assertTrue(UpdateChecker.isNewer("1.0.4", "1.0.3-debug"))
     }
 
+    // --- check on every open, with a 60-second guard against double checks ---
+
+    private val t0 = 1_700_000_000_000L
+
+    @Test fun firstOpenAlwaysChecks() = assertTrue(UpdateChecker.shouldCheck(now = t0, lastCheckAt = 0L))
+    @Test fun secondOpenWithinAMinuteIsSkipped() {
+        assertFalse(UpdateChecker.shouldCheck(now = t0 + 1_000, lastCheckAt = t0))
+        assertFalse(UpdateChecker.shouldCheck(now = t0 + 59_999, lastCheckAt = t0))
+    }
+    @Test fun openAfterAMinuteChecksAgain() {
+        assertTrue(UpdateChecker.shouldCheck(now = t0 + 60_000, lastCheckAt = t0))
+        assertTrue(UpdateChecker.shouldCheck(now = t0 + 5 * 60_000, lastCheckAt = t0))
+    }
+    @Test fun clockSetBackwardsDoesNotBlockChecks() =
+        assertTrue(UpdateChecker.shouldCheck(now = t0 - 10_000, lastCheckAt = t0))
+
     // --- picking the release out of a releases/latest response ---
 
     private val apk = Asset("AuraNFC-v1.0.5.apk", "https://github.com/ttttima/AuraNFC/releases/download/v1.0.5/AuraNFC-v1.0.5.apk", 1843840)

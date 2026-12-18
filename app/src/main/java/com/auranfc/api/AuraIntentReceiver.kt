@@ -7,6 +7,7 @@ import android.widget.Toast
 import com.auranfc.core.AuraController
 import com.auranfc.core.AuraNotifications
 import com.auranfc.core.AuraStore
+import com.auranfc.update.UpdateInstaller
 
 /** Exported receiver for automation broadcasts, plus the boot and app-update broadcasts. */
 class AuraIntentReceiver : BroadcastReceiver() {
@@ -14,6 +15,8 @@ class AuraIntentReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
             intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
         ) {
+            // After an in-app update, the downloaded APK is no longer needed.
+            if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) UpdateInstaller.cleanUp(context)
             AuraController.reconcile(context)
             // An indefinite (or still-running) activation survives reboots; restore its notification.
             val state = AuraStore.get(context).current()

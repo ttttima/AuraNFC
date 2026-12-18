@@ -1,9 +1,14 @@
 package com.auranfc.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Slider
@@ -26,6 +32,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,10 +41,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -58,6 +66,7 @@ import com.auranfc.core.AuraState
 import com.auranfc.core.AuraStore
 import com.auranfc.core.DURATION_STEPS
 import com.auranfc.core.durationLabel
+import com.auranfc.hold.HoldKeyService
 import com.auranfc.nfc.UrlNormalizer
 import com.auranfc.ui.theme.Aura
 import com.auranfc.update.UpdateChecker
@@ -154,6 +163,11 @@ fun MainScreen(state: AuraState) {
 
     val update by UpdateChecker.latest.collectAsStateWithLifecycle()
     val updateStatus by UpdateInstaller.status.collectAsStateWithLifecycle()
+    val updateDismissed by UpdateChecker.dismissed.collectAsStateWithLifecycle()
+
+    // Re-checked on every resume, e.g. when coming back from Accessibility settings.
+    var holdKeyServiceOn by remember { mutableStateOf(HoldKeyService.isEnabled(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { holdKeyServiceOn = HoldKeyService.isEnabled(context) }
 
     Box(Modifier.fillMaxSize().background(Aura.Black)) {
     Column(
@@ -214,6 +228,28 @@ fun MainScreen(state: AuraState) {
 
         SmallSwitchRow("Hold to share", state.holdToShare, store::setHoldToShare)
 
+        // Holding volume down needs the accessibility service; say how to turn it on.
+        if (!holdKeyServiceOn) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "To share while holding volume down, turn on AuraNFC in Accessibility.",
+                    color = Grey,
+                    fontSize = 11.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                ) { Text("Open", color = Color.White, fontSize = 12.sp) }
+            }
+            Text(
+                "Greyed out? App info › ⋮ › Allow restricted settings.",
+                color = Grey,
+                fontSize = 11.sp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
         Spacer(Modifier.weight(1f))
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -269,29 +305,72 @@ fun MainScreen(state: AuraState) {
         )
     }
 
-    // One small pill at the top, only while a newer release exists. It floats over the layout.
-    update?.let { release ->
-        Text(
-            text = when (val s = updateStatus) {
-                is UpdateInstaller.Status.Downloading -> "Downloading… ${s.percent}%"
-                UpdateInstaller.Status.Failed -> "Update failed"
-                UpdateInstaller.Status.Idle -> "Update to v${release.version}"
+    }
+
+    // A newer release: ask once per app open.
+    val release = update
+    if (release != null && !updateDismissed) {
+        UpdateDialog(
+            version = release.version,
+            status = updateStatus,
+            onUpdate = { UpdateInstaller.start(context, release) },
+            onLater = {
+                UpdateChecker.later()
+                UpdateInstaller.reset()
             },
-            color = Color.Black,
-            fontSize = 13.sp,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .safeDrawingPadding()
-                .padding(top = 12.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color.White)
-                .clickable(enabled = updateStatus !is UpdateInstaller.Status.Downloading) {
-                    UpdateInstaller.start(context, release)
+            onOpenReleases = {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(UpdateInstaller.RELEASES_PAGE)))
+                } catch (_: ActivityNotFoundException) {
                 }
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+            },
         )
     }
-    }
+}
+
+/** Black dialog with white text: offer, download progress, install, or what went wrong. */
+@Composable
+private fun UpdateDialog(
+    version: String,
+    status: UpdateInstaller.Status,
+    onUpdate: () -> Unit,
+    onLater: () -> Unit,
+    onOpenReleases: () -> Unit,
+) {
+    val downloading = status is UpdateInstaller.Status.Downloading
+    val shape = RoundedCornerShape(20.dp)
+    AlertDialog(
+        onDismissRequest = { if (!downloading) onLater() },
+        modifier = Modifier.border(1.dp, DimGrey, shape),
+        shape = shape,
+        containerColor = Color.Black,
+        titleContentColor = Color.White,
+        textContentColor = Color.White,
+        title = { Text("Update available: v$version", fontSize = 18.sp) },
+        text = when (status) {
+            UpdateInstaller.Status.Idle -> null
+            is UpdateInstaller.Status.Downloading -> { { Text("Downloading… ${status.percent}%") } }
+            UpdateInstaller.Status.Installing -> { { Text("Installing…") } }
+            is UpdateInstaller.Status.Failed -> { { Text(status.message) } }
+        },
+        confirmButton = {
+            when (status) {
+                UpdateInstaller.Status.Idle -> DialogButton("Update", onUpdate)
+                is UpdateInstaller.Status.Failed ->
+                    if (status.reinstall) DialogButton("Open release page", onOpenReleases)
+                    else DialogButton("Try again", onUpdate)
+                else -> Unit
+            }
+        },
+        dismissButton = if (downloading) null else {
+            { DialogButton("Later", onLater) }
+        },
+    )
+}
+
+@Composable
+private fun DialogButton(text: String, onClick: () -> Unit) {
+    TextButton(onClick = onClick) { Text(text, color = Color.White) }
 }
 
 /** A small grey label with a small white/grey switch at the end of the row. */

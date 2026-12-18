@@ -25,33 +25,51 @@ data class Release(
 )
 
 /**
- * Looks for a newer GitHub release, at most once every 6 hours, when the app comes to the
- * foreground. Every failure (no internet, rate limit, bad JSON) is silent and retried next time.
+ * Looks for a newer GitHub release every time the app comes to the foreground (with a short guard
+ * against double checks). Every failure (no internet, rate limit, bad JSON) is silent and retried
+ * next time.
  */
 object UpdateChecker {
 
     private const val LATEST_URL = "https://api.github.com/repos/ttttima/AuraNFC/releases/latest"
     private const val SUMS_NAME = "SHA256SUMS.txt"
-    // Short enough that a new release shows up the same day; GitHub allows 60 unauthenticated calls an hour.
-    private const val CHECK_INTERVAL_MS = 60 * 60 * 1000L
+    /** Two foregrounds this close together cause only one request. */
+    const val GUARD_MS = 60_000L
     private const val TIMEOUT_MS = 10_000
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile private var lastCheckAt = 0L
 
     private val _latest = MutableStateFlow<Release?>(null)
     /** The newer release to offer, or null when up to date or unknown. */
     val latest: StateFlow<Release?> = _latest.asStateFlow()
 
+    private val _dismissed = MutableStateFlow(false)
+    /** True after "Later", until the app comes to the foreground again. */
+    val dismissed: StateFlow<Boolean> = _dismissed.asStateFlow()
+
+    /** "Later": hide the offer until the next app open. */
+    fun later() {
+        _dismissed.value = true
+    }
+
+    /** True if a check should run now, given when the last one started (0 = never). */
+    fun shouldCheck(now: Long, lastCheckAt: Long): Boolean =
+        lastCheckAt == 0L || now < lastCheckAt || now - lastCheckAt >= GUARD_MS
+
     /** Call when MainActivity comes to the foreground. */
     fun onForeground(context: Context) {
         val app = context.applicationContext
+        _dismissed.value = false
+        val now = System.currentTimeMillis()
+        if (!shouldCheck(now, lastCheckAt)) return
+        lastCheckAt = now
         scope.launch {
             val store = AuraStore.get(app)
-            // Show what the last check found, so the offer survives app restarts.
+            // Offer what the last check found right away, even before (or without) a network answer.
             _latest.value = store.latestReleaseJson()?.let(::parse)?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }
 
-            val now = System.currentTimeMillis()
-            if (now - store.lastUpdateCheck() < CHECK_INTERVAL_MS) return@launch
             val body = fetch() ?: return@launch
             store.setLatestRelease(body, now)
             _latest.value = parse(body)?.takeIf { isNewer(it.version, BuildConfig.VERSION_NAME) }

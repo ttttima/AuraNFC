@@ -25,11 +25,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // onStart, not onResume: a system dialog over the app (permission, installer) isn't a new "app open".
+    override fun onStart() {
+        super.onStart()
+        UpdateChecker.onForeground(this)
+    }
+
     override fun onResume() {
         super.onResume()
         AuraController.reconcile(this)
         ForegroundNfc.onResume(this)
-        UpdateChecker.onForeground(this)
     }
 
     override fun onPause() {

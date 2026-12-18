@@ -109,6 +109,20 @@
                 android:value="false" />
         </service>
 
+        <!-- Hold volume down to share. Filters key events only (see res/xml/hold_key_service.xml). -->
+        <service
+            android:name=".hold.HoldKeyService"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/hold_key_service" />
+        </service>
+
         <!-- PackageInstaller session result for app updates. -->
         <receiver
             android:name=".update.UpdateResultReceiver"

@@ -33,7 +33,9 @@ Recommended one-time setup (Settings in AuraNFC):
 
 ## Updates
 
-AuraNFC checks GitHub for a newer release itself (at most every 6 hours, when you open the app). If there is one, a small white "Update to vX.Y.Z" pill appears at the top. Tap it: the app downloads the APK, verifies its SHA-256 against `SHA256SUMS.txt` and installs it over the old version (Android may show its own Install dialog, and asks once to allow installs from AuraNFC).
+AuraNFC checks GitHub for a newer release every time you open it. If there is one, it asks "Update available: vX.Y.Z" with **Update** and **Later** (Later asks again on the next open). Update downloads the APK, verifies its SHA-256 against `SHA256SUMS.txt` and installs it over the old version, keeping your link and settings (Android may show its own Install dialog, and asks once to allow installs from AuraNFC).
+
+If it says "This copy can't be updated", your installed copy was signed with an old throwaway key: uninstall it once and install the new version from the release page.
 
 Alternatively, [Obtainium](https://github.com/ImranR98/Obtainium) can update it in the background: add `https://github.com/ttttima/AuraNFC` as an app.
 
@@ -95,6 +97,17 @@ Now holding the side key toggles AuraNFC, even on the lock screen. This replaces
 **Double press:** turn on **Aura Toggle shortcut** in AuraNFC settings, then Side key › *Double press* › Open app › **Aura Toggle**.
 
 Also available: the Quick Settings tile, and Modes and Routines / Tasker via the intent API.
+
+## Hold volume down to share
+
+Share only while you hold a key: hold **volume down** and the tag is on, let go and it's off.
+
+1. Turn on **Hold to share** on the main screen.
+2. Tap **Open** under it and turn on **AuraNFC** in Accessibility (Installed apps). If it's greyed out: App info › ⋮ › **Allow restricted settings**, then try again.
+
+Holding volume down for 0.4 s turns the tag on (with a tick); releasing it turns the tag off. A short press still lowers the volume. With Hold to share off, the volume keys work normally. AuraNFC's accessibility service only filters key events; it can't read the screen.
+
+The side key can't do this: Android never tells apps when the side key is released, so it can only toggle (see above).
 
 ## How it works
 

@@ -15,6 +15,8 @@
     <string name="notif_title">NFC tag is on</string>
     <string name="stop">Stop</string>
 
+    <string name="hold_key_service_description">Hold volume down to share your link while \"Hold to share\" is on in AuraNFC. A short press still changes the volume. AuraNFC only acts on the volume-down key and can\'t see the screen.</string>
+
     <string name="shortcut_activate_short">Activate</string>
     <string name="shortcut_activate_long">Turn NFC tag on</string>
     <string name="shortcut_deactivate_short">Deactivate</string>

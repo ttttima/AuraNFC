@@ -27,8 +27,14 @@ object UpdateInstaller {
     sealed interface Status {
         data object Idle : Status
         data class Downloading(val percent: Int) : Status
-        data object Failed : Status
+        /** Handed to the system installer; waiting for its answer. */
+        data object Installing : Status
+        /** [reinstall]: the installed copy has a different signature and can't be updated in place. */
+        data class Failed(val message: String, val reinstall: Boolean = false) : Status
     }
+
+    const val RELEASES_PAGE = "https://github.com/ttttima/AuraNFC/releases/latest"
+    const val REINSTALL_MESSAGE = "This copy can't be updated. Uninstall it once, then install the new version."
 
     private const val TIMEOUT_MS = 10_000
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -36,14 +42,24 @@ object UpdateInstaller {
     private val _status = MutableStateFlow<Status>(Status.Idle)
     val status: StateFlow<Status> = _status.asStateFlow()
 
-    /** Deletes leftovers of earlier downloads. Call on app start. */
+    /** Deletes downloaded APKs. Call on app start and after the app was updated. */
     fun cleanUp(context: Context) {
         File(context.cacheDir, "updates").deleteRecursively()
     }
 
+    /** Back to the plain offer (after "Later"), unless a download is running. */
+    fun reset() {
+        if (_status.value !is Status.Downloading) _status.value = Status.Idle
+    }
+
+    /** The system installer reported a failure. */
+    fun onInstallFailed(message: String, reinstall: Boolean) {
+        _status.value = Status.Failed(if (reinstall) REINSTALL_MESSAGE else message, reinstall)
+    }
+
     /** Starts the download and install of [release], unless one is already running. */
     fun start(context: Context, release: Release) {
-        if (_status.value is Status.Downloading) return
+        if (_status.value is Status.Downloading || _status.value is Status.Installing) return
         val app = context.applicationContext
         if (!app.packageManager.canRequestPackageInstalls()) {
             Toast.makeText(app, "Allow AuraNFC to install updates, then tap Update again", Toast.LENGTH_LONG).show()
@@ -61,15 +77,15 @@ object UpdateInstaller {
                 null
             }
             if (file == null) {
-                _status.value = Status.Failed
+                _status.value = Status.Failed("Download failed. Try again.")
                 return@launch
             }
             try {
+                _status.value = Status.Installing
                 install(app, file)
-                _status.value = Status.Idle
             } catch (e: Exception) {
                 file.delete()
-                _status.value = Status.Failed
+                _status.value = Status.Failed(e.message ?: "Update failed")
             }
         }
     }
