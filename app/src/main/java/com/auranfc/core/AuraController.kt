@@ -10,7 +10,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.service.quicksettings.TileService
 import android.util.Log
-import com.auranfc.api.AuraIntentReceiver
+import com.auranfc.api.AuraInternalReceiver
 import com.auranfc.api.AuraApi
 import com.auranfc.nfc.UrlNormalizer
 import com.auranfc.overlay.AuraOverlay
@@ -138,7 +138,7 @@ object AuraController {
     private fun expiryIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
         context,
         1,
-        Intent(context, AuraIntentReceiver::class.java).setAction(AuraApi.ACTION_INTERNAL_EXPIRE),
+        Intent(context, AuraInternalReceiver::class.java).setAction(AuraApi.ACTION_INTERNAL_EXPIRE),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 

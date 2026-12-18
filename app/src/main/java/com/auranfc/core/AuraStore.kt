@@ -19,6 +19,10 @@ data class AuraState(
     val keepAuraVisible: Boolean,
     val showAura: Boolean,
     val lastReadAt: Long,
+    /** Whether other apps may change the link through the intent API. Off by default. */
+    val allowExternalUrl: Boolean,
+    val overlaySkipped: Boolean,
+    val notificationsSkipped: Boolean,
 ) {
     /** Active and not past its expiry. This is what the HCE service trusts. */
     fun isLive(now: Long = System.currentTimeMillis()) =
@@ -56,6 +60,9 @@ class AuraStore private constructor(context: Context) {
         keepAuraVisible = prefs.getBoolean(KEY_KEEP_AURA, true),
         showAura = prefs.getBoolean(KEY_SHOW_AURA, true),
         lastReadAt = prefs.getLong(KEY_LAST_READ, 0L),
+        allowExternalUrl = prefs.getBoolean(KEY_ALLOW_EXTERNAL_URL, false),
+        overlaySkipped = prefs.getBoolean(KEY_OVERLAY_SKIPPED, false),
+        notificationsSkipped = prefs.getBoolean(KEY_NOTIFICATIONS_SKIPPED, false),
     )
 
     fun setUrl(url: String) = prefs.edit().putString(KEY_URL, url).apply()
@@ -65,6 +72,9 @@ class AuraStore private constructor(context: Context) {
 
     fun setDurationSeconds(seconds: Int) = prefs.edit().putInt(KEY_DURATION, seconds).apply()
     fun markRead(at: Long) = prefs.edit().putLong(KEY_LAST_READ, at).apply()
+    fun setAllowExternalUrl(v: Boolean) = prefs.edit().putBoolean(KEY_ALLOW_EXTERNAL_URL, v).apply()
+    fun skipOverlay() = prefs.edit().putBoolean(KEY_OVERLAY_SKIPPED, true).apply()
+    fun skipNotifications() = prefs.edit().putBoolean(KEY_NOTIFICATIONS_SKIPPED, true).apply()
 
     /** True only the first time it is called, and only if the tile isn't already added. */
     fun consumeTileOffer(): Boolean {
@@ -83,6 +93,9 @@ class AuraStore private constructor(context: Context) {
         private const val KEY_KEEP_AURA = "keep_aura"
         private const val KEY_SHOW_AURA = "show_aura"
         private const val KEY_LAST_READ = "last_read"
+        private const val KEY_ALLOW_EXTERNAL_URL = "allow_external_url"
+        private const val KEY_OVERLAY_SKIPPED = "overlay_skipped"
+        private const val KEY_NOTIFICATIONS_SKIPPED = "notifications_skipped"
         private const val KEY_TILE_OFFERED = "tile_offered"
         private const val KEY_TILE_ADDED = "tile_added"
 

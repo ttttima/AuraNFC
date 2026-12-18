@@ -17,10 +17,12 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Build
+import android.os.SystemClock
 import android.view.RoundedCorner
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
+import kotlin.math.abs
 import kotlin.math.cos
 
 /**
@@ -69,13 +71,38 @@ class AuraGlowView(context: Context) : View(context) {
         spread = 0f
         fade = 1f
         breath = 1f
+        val forever = pulses <= 0
         spreadAnim = animate(SPREAD_MS, DecelerateInterpolator(1.6f), { spread = it }) {
             // ValueAnimator repeats count extra plays, so N breaths = N - 1 repeats.
-            val repeats = if (pulses <= 0) ValueAnimator.INFINITE else pulses - 1
-            pulseAnim = animate(PULSE_MS, LinearInterpolator(), { breath = 0.5f + 0.5f * cos(it * TWO_PI) }, repeats) {
+            val repeats = if (forever) ValueAnimator.INFINITE else pulses - 1
+            val pulseStart = SystemClock.uptimeMillis()
+            pulseAnim = animate(
+                PULSE_MS, LinearInterpolator(),
+                { f ->
+                    breath = 0.5f + 0.5f * cos(f * TWO_PI)
+                    // After a minute of endless pulsing, stop on the way past a gentle brightness
+                    // (so there is no visible jump) and let the animator rest.
+                    if (forever && SystemClock.uptimeMillis() - pulseStart >= SETTLE_AFTER_MS &&
+                        abs(breath - SETTLED_BREATH) < 0.03f
+                    ) {
+                        settle()
+                    }
+                },
+                repeats,
+                // The endless pulse is slow and soft, so 30 fps looks the same and costs less.
+                minFrameMs = if (forever) THROTTLE_MS else 0L,
+            ) {
                 stop(onFinished)
             }
         }
+    }
+
+    /** Freezes the glow at a steady, gentle brightness and stops animating altogether. */
+    private fun settle() {
+        pulseAnim?.cancel()
+        pulseAnim = null
+        breath = SETTLED_BREATH
+        invalidate()
     }
 
     /** Shrinks the light back to the center and fades it out, then calls [onFinished]. */
@@ -94,13 +121,20 @@ class AuraGlowView(context: Context) : View(context) {
         interpolator: android.animation.TimeInterpolator,
         onValue: (Float) -> Unit,
         repeats: Int = 0,
+        minFrameMs: Long = 0L,
         onDone: () -> Unit,
     ): ValueAnimator = ValueAnimator.ofFloat(0f, 1f).also { a ->
         a.duration = durationMs
         a.repeatCount = repeats
         a.interpolator = interpolator
+        var lastDraw = 0L
         a.addUpdateListener {
             onValue(it.animatedValue as Float)
+            if (minFrameMs > 0L) {
+                val now = SystemClock.uptimeMillis()
+                if (now - lastDraw < minFrameMs) return@addUpdateListener
+                lastDraw = now
+            }
             invalidate()
         }
         a.addListener(object : AnimatorListenerAdapter() {
@@ -241,6 +275,11 @@ class AuraGlowView(context: Context) : View(context) {
         private const val SPREAD_MS = 700L
         private const val PULSE_MS = 1700L
         private const val OUT_MS = 500L
+        /** Minimum time between redraws during the endless pulse (about 30 fps). */
+        private const val THROTTLE_MS = 33L
+        /** After this long of endless pulsing the glow settles into a steady brightness. */
+        private const val SETTLE_AFTER_MS = 60_000L
+        private const val SETTLED_BREATH = 0.6f
         /** Soft edge of the spreading mask, as a fraction of its width. */
         private const val MASK_SOFT = 0.15f
         /** Lets the mask grow past the screen edges so it is fully open when spread reaches 1. */

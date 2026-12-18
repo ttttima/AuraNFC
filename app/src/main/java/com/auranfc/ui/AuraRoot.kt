@@ -25,9 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,11 +57,12 @@ fun AuraRoot() {
     var resumeTick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeTick++ }
 
-    var overlaySkipped by rememberSaveable { mutableStateOf(false) }
-    var notificationsSkipped by rememberSaveable { mutableStateOf(false) }
+    // "Skip" is remembered for good, so a skipped step never comes back on the next launch.
+    val overlaySkipped = state.overlaySkipped
+    val notificationsSkipped = state.notificationsSkipped
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         // A refused (or permanently blocked) request would otherwise ask forever.
-        if (!granted) notificationsSkipped = true
+        if (!granted) store.skipNotifications()
     }
 
     val nfc = remember(resumeTick) { NfcStatus.of(context) }
@@ -98,13 +97,25 @@ fun AuraRoot() {
                         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")),
                     )
                 },
-                onSkip = { overlaySkipped = true },
+                onSkip = { store.skipOverlay() },
+                // Sideloaded apps get a greyed-out switch on Android 13+ until restricted
+                // settings are allowed in App info.
+                hint = if (Build.VERSION.SDK_INT >= 33) {
+                    "Greyed out? Open App info › ⋮ › Allow restricted settings, then try again."
+                } else null,
+                onAppInfo = if (Build.VERSION.SDK_INT >= 33) {
+                    {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
+                        )
+                    }
+                } else null,
             )
 
             !notificationsAllowed && !notificationsSkipped && Build.VERSION.SDK_INT >= 33 -> PermissionPage(
                 "Allow notifications to get a Stop button while the tag is on.",
                 onAllow = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                onSkip = { notificationsSkipped = true },
+                onSkip = { store.skipNotifications() },
             )
 
             else -> MainScreen(state = state)
@@ -114,7 +125,13 @@ fun AuraRoot() {
 
 /** A black page with one sentence, an "Allow" button and, for optional steps, a small "Skip". */
 @Composable
-private fun PermissionPage(text: String, onAllow: (() -> Unit)?, onSkip: (() -> Unit)?) {
+private fun PermissionPage(
+    text: String,
+    onAllow: (() -> Unit)?,
+    onSkip: (() -> Unit)?,
+    hint: String? = null,
+    onAppInfo: (() -> Unit)? = null,
+) {
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -128,6 +145,15 @@ private fun PermissionPage(text: String, onAllow: (() -> Unit)?, onSkip: (() -> 
                 shape = RoundedCornerShape(24.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
             ) { Text("Allow") }
+        }
+        if (hint != null) {
+            Spacer(Modifier.height(16.dp))
+            Text(hint, color = Color(0xFF8A8A93), fontSize = 12.sp, textAlign = TextAlign.Center)
+        }
+        if (onAppInfo != null) {
+            TextButton(onClick = onAppInfo) {
+                Text("App info", color = Color(0xFF8A8A93), fontSize = 12.sp)
+            }
         }
         if (onSkip != null) {
             Spacer(Modifier.height(8.dp))

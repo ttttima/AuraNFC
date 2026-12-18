@@ -12,9 +12,9 @@ import android.os.Build
 import com.auranfc.MainActivity
 import com.auranfc.R
 import com.auranfc.api.AuraApi
-import com.auranfc.api.AuraIntentReceiver
+import com.auranfc.api.AuraInternalReceiver
 
-/** The quiet "Aura is on" notification with a countdown and a Stop action. */
+/** The quiet "NFC tag is on" notification with a countdown and a Stop action. */
 object AuraNotifications {
 
     private const val CHANNEL_ID = "aura_active"
@@ -45,7 +45,7 @@ object AuraNotifications {
         )
         val stop = PendingIntent.getBroadcast(
             context, 2,
-            Intent(context, AuraIntentReceiver::class.java).setAction(AuraApi.ACTION_INTERNAL_STOP),
+            Intent(context, AuraInternalReceiver::class.java).setAction(AuraApi.ACTION_INTERNAL_STOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
         val builder = Notification.Builder(context, CHANNEL_ID)

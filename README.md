@@ -47,14 +47,15 @@ Send a **broadcast** to package `com.auranfc` (or start an activity with the sam
 
 | Action | Extras |
 |---|---|
-| `com.auranfc.action.ACTIVATE` | `url` (String, optional): set URL first · `duration` (seconds, optional; `0` = indefinite) |
+| `com.auranfc.action.ACTIVATE` | `url` (String, optional): set URL first, **needs the switch below** · `duration` (seconds, optional; `0` = indefinite) |
 | `com.auranfc.action.DEACTIVATE` | none |
 | `com.auranfc.action.TOGGLE` | `duration` (optional) |
-| `com.auranfc.action.SET_URL` | `url` (String) |
+| `com.auranfc.action.SET_URL` | `url` (String), **needs the switch below** |
+
+The `url` extra only works when **Let other apps change the link** (the small switch at the bottom of the main screen) is on. It is off by default, because any installed app can send these intents. While it is off, `url` on `ACTIVATE` is ignored (the saved link is used) and `SET_URL` is refused with "Changing the link from other apps is off". `ACTIVATE`, `DEACTIVATE` and `TOGGLE` without `url` always work.
 
 AuraNFC broadcasts `com.auranfc.action.STATE_CHANGED` with boolean extra `active` after every change.
-`duration` accepts Int, Long or String (`"30"`, `"30s"`, `"indefinite"`). Without it, the duration from settings applies.
-External control can be switched off in Settings › Automation.
+`duration` accepts Int, Long or String (`"30"`, `"30s"`, `"indefinite"`). Without it, the duration saved in the app applies.
 
 **adb**
 

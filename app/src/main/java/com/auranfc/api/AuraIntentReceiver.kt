@@ -8,7 +8,7 @@ import com.auranfc.core.AuraController
 import com.auranfc.core.AuraNotifications
 import com.auranfc.core.AuraStore
 
-/** Exported receiver for automation broadcasts, plus the internal Stop and expiry actions. */
+/** Exported receiver for automation broadcasts, plus the boot and app-update broadcasts. */
 class AuraIntentReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED ||

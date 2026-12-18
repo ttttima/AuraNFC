@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AuraNFC</string>
-    <string name="toggle_launcher_name">Aura Toggle</string>
+    <string name="toggle_launcher_name">NFC tag toggle</string>
     <string name="hce_description">AuraNFC URL tag</string>
     <string name="hce_aid_group">NFC Forum Type 4 NDEF tag</string>
 
@@ -12,11 +12,11 @@
 
     <string name="channel_active">Active tag</string>
     <string name="channel_active_desc">Shown while your phone is acting as an NFC URL tag</string>
-    <string name="notif_title">Aura is on</string>
+    <string name="notif_title">NFC tag is on</string>
     <string name="stop">Stop</string>
 
     <string name="shortcut_activate_short">Activate</string>
-    <string name="shortcut_activate_long">Activate Aura</string>
+    <string name="shortcut_activate_long">Turn NFC tag on</string>
     <string name="shortcut_deactivate_short">Deactivate</string>
-    <string name="shortcut_deactivate_long">Deactivate Aura</string>
+    <string name="shortcut_deactivate_long">Turn NFC tag off</string>
 </resources>
