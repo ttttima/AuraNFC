@@ -1,5 +1,6 @@
 package com.auranfc.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +57,7 @@ import com.auranfc.core.AuraController
 import com.auranfc.core.AuraState
 import com.auranfc.core.AuraStore
 import com.auranfc.core.DURATION_STEPS
+import com.auranfc.core.durationLabel
 import com.auranfc.nfc.UrlNormalizer
 import com.auranfc.ui.theme.Aura
 import com.auranfc.update.UpdateChecker
@@ -112,6 +114,20 @@ fun MainScreen(state: AuraState) {
         if (AuraController.activate(context) == ActivationResult.NoUrl) error = "Add a link first"
     }
 
+    /** Hold-to-share: finger down turns the tag on with no time limit. */
+    fun holdStart() {
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        focus.clearFocus()
+        if (input.isNotBlank() && !save()) return
+        if (AuraController.startHold(context) == ActivationResult.NoUrl) error = "Add a link first"
+    }
+
+    /** Finger lifted or the touch was cancelled: tag off right away. */
+    fun holdEnd() {
+        AuraController.endHold(context)
+        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
     val update by UpdateChecker.latest.collectAsStateWithLifecycle()
     val updateStatus by UpdateInstaller.status.collectAsStateWithLifecycle()
 
@@ -126,10 +142,20 @@ fun MainScreen(state: AuraState) {
     ) {
         Spacer(Modifier.weight(1f))
 
-        AuraOrb(active = live, expiresAt = state.expiresAt, activatedAt = state.activatedAt, onToggle = ::toggle)
+        AuraOrb(
+            active = live,
+            expiresAt = state.expiresAt,
+            activatedAt = state.activatedAt,
+            onToggle = ::toggle,
+            holdMode = state.holdToShare,
+            onHoldStart = ::holdStart,
+            onHoldEnd = ::holdEnd,
+        )
 
         Spacer(Modifier.height(24.dp))
 
+        // The duration doesn't apply while holding, so the slider slides away.
+        AnimatedVisibility(visible = !state.holdToShare) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Slider(
                 value = step.toFloat(),
@@ -159,6 +185,9 @@ fun MainScreen(state: AuraState) {
                 modifier = Modifier.width(64.dp),
             )
         }
+        }
+
+        SmallSwitchRow("Hold to share", state.holdToShare, store::setHoldToShare)
 
         Spacer(Modifier.weight(1f))
 
@@ -207,25 +236,12 @@ fun MainScreen(state: AuraState) {
         }
 
         // The only setting left: whether other apps may change the link (off by default).
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Let other apps change the link", color = Grey, fontSize = 12.sp, modifier = Modifier.weight(1f))
-            Switch(
-                checked = state.allowExternalUrl,
-                onCheckedChange = store::setAllowExternalUrl,
-                modifier = Modifier.scale(0.7f),
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = Grey,
-                    checkedBorderColor = Color.Transparent,
-                    uncheckedThumbColor = Grey,
-                    uncheckedTrackColor = Color.Black,
-                    uncheckedBorderColor = DimGrey,
-                ),
-            )
-        }
+        SmallSwitchRow(
+            "Let other apps change the link",
+            state.allowExternalUrl,
+            store::setAllowExternalUrl,
+            Modifier.padding(bottom = 8.dp),
+        )
     }
 
     // One small pill at the top, only while a newer release exists. It floats over the layout.
@@ -253,8 +269,28 @@ fun MainScreen(state: AuraState) {
     }
 }
 
-private fun durationLabel(seconds: Int): String = when {
-    seconds == 0 -> "Always"
-    seconds < 60 -> "${seconds}s"
-    else -> "${seconds / 60} min"
+/** A small grey label with a small white/grey switch at the end of the row. */
+@Composable
+private fun SmallSwitchRow(
+    label: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Grey, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.scale(0.7f),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Grey,
+                checkedBorderColor = Color.Transparent,
+                uncheckedThumbColor = Grey,
+                uncheckedTrackColor = Color.Black,
+                uncheckedBorderColor = DimGrey,
+            ),
+        )
+    }
 }

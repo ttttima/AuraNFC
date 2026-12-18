@@ -11,6 +11,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Text
@@ -20,6 +23,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -31,6 +35,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,8 +70,16 @@ fun AuraOrb(
     activatedAt: Long,
     onToggle: () -> Unit,
     size: Dp = 240.dp,
+    /** Hold-to-share: the button works by press-and-hold ([onHoldStart] / [onHoldEnd]) instead of tapping. */
+    holdMode: Boolean = false,
+    onHoldStart: () -> Unit = {},
+    onHoldEnd: () -> Unit = {},
 ) {
     val forever = expiresAt == 0L
+    // No countdown: full, pulsing ring.
+    val steady = forever || holdMode
+    val currentHoldStart by rememberUpdatedState(onHoldStart)
+    val currentHoldEnd by rememberUpdatedState(onHoldEnd)
 
     // Ticks every frame while counting down. Only the draw phase reads it, except through the
     // derived values below, which change at most once a second.
@@ -105,13 +118,37 @@ fun AuraOrb(
     Box(
         modifier = Modifier
             .size(size)
-            .semantics { contentDescription = if (active) "Turn tag off" else "Turn tag on" }
-            .toggleable(
-                value = active,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Switch,
-                onValueChange = { onToggle() },
+            .semantics {
+                contentDescription = when {
+                    holdMode -> "Hold to share"
+                    active -> "Turn tag off"
+                    else -> "Turn tag on"
+                }
+            }
+            .then(
+                if (holdMode) {
+                    Modifier.pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown()
+                            currentHoldStart()
+                            try {
+                                // Returns on lift, or null when the touch is cancelled or slides off the button.
+                                waitForUpOrCancellation()
+                            } finally {
+                                // Also runs if the screen is torn down while the finger is still down.
+                                currentHoldEnd()
+                            }
+                        }
+                    }
+                } else {
+                    Modifier.toggleable(
+                        value = active,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Switch,
+                        onValueChange = { onToggle() },
+                    )
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -139,9 +176,9 @@ fun AuraOrb(
                 val ringStroke = Stroke(2.dp.toPx())
                 drawCircle(RingTrack.copy(alpha = on), radius = ringRadius, center = c, style = ringStroke)
 
-                val progress = if (forever) 1f else orbTime(now, activatedAt, expiresAt).progress
+                val progress = if (steady) 1f else orbTime(now, activatedAt, expiresAt).progress
                 if (progress > 0f) {
-                    val strength = on * dim * (if (forever) 0.55f + 0.45f * pulse else 1f)
+                    val strength = on * dim * (if (steady) 0.55f + 0.45f * pulse else 1f)
                     // The remaining arc ends at the top and loses its start first, so the ring
                     // empties clockwise from the top.
                     drawArc(
@@ -159,7 +196,7 @@ fun AuraOrb(
 
         if (on < 1f) {
             Text(
-                "Start",
+                if (holdMode) "Hold" else "Start",
                 color = OffText,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Normal,
@@ -168,9 +205,9 @@ fun AuraOrb(
         }
         if (on > 0f) {
             Text(
-                countdownText(forever, seconds),
+                countdownText(forever, holdMode, seconds),
                 color = Color.Black,
-                fontSize = 44.sp,
+                fontSize = if (holdMode) 24.sp else 44.sp,
                 fontWeight = FontWeight.Light,
                 modifier = Modifier.alpha(on * dim),
             )
@@ -178,9 +215,10 @@ fun AuraOrb(
     }
 }
 
-/** "28" with a small "s", "4:59" from 60 seconds up, or "∞". */
-private fun countdownText(forever: Boolean, seconds: Int) = buildAnnotatedString {
+/** "Sharing" while held, "28" with a small "s", "4:59" from 60 seconds up, or "∞". */
+private fun countdownText(forever: Boolean, holdMode: Boolean, seconds: Int) = buildAnnotatedString {
     when {
+        holdMode -> append("Sharing")
         forever -> append("∞")
         seconds >= 60 -> append("${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}")
         else -> {

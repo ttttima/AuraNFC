@@ -33,6 +33,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        // A tag that is on only because a finger is holding the button must never outlive the screen.
+        AuraController.endHold(this)
         ForegroundNfc.onPause(this)
         super.onPause()
     }

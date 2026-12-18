@@ -61,6 +61,23 @@ object AuraController {
         return ActivationResult.Activated
     }
 
+    /** True while the tag was turned on by holding the in-app button. */
+    @Volatile private var heldByHand = false
+
+    /** Hold-to-share press: tag on with no time limit until [endHold]. */
+    fun startHold(context: Context): ActivationResult {
+        val result = activate(context, durationSeconds = 0)
+        if (result == ActivationResult.Activated) heldByHand = true
+        return result
+    }
+
+    /** Hold-to-share release (or cancel, or the app leaving the screen): tag off, but only if holding turned it on. */
+    fun endHold(context: Context) {
+        if (!heldByHand) return
+        heldByHand = false
+        deactivate(context)
+    }
+
     fun deactivate(context: Context) {
         val app = context.applicationContext
         val store = AuraStore.get(app)
