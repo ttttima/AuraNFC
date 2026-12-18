@@ -38,7 +38,8 @@ object AuraController {
     private val expiryRunnable = Runnable { pendingContext?.let { expire(it) } }
     private var pendingContext: Context? = null
 
-    fun activate(context: Context, durationSeconds: Int? = null): ActivationResult {
+    /** [notify] is false for hold-to-share: a Stop notification makes no sense while a finger is the switch. */
+    fun activate(context: Context, durationSeconds: Int? = null, notify: Boolean = true): ActivationResult {
         val app = context.applicationContext
         val store = AuraStore.get(app)
         val state = store.current()
@@ -54,7 +55,7 @@ object AuraController {
         store.setActive(true, expiresAt, activatedAt = now)
         Log.i("AuraNFC", "Tag ON url=${state.url} for ${if (seconds > 0) "${seconds}s" else "no time limit"}")
         scheduleExpiry(app, seconds)
-        AuraNotifications.showActive(app, store.current())
+        if (notify) AuraNotifications.showActive(app, store.current()) else AuraNotifications.cancelActive(app)
         AuraOverlay.showActivated(app, store.current())
         refreshTile(app)
         app.sendBroadcast(AuraApi.stateChanged(true))
@@ -66,7 +67,7 @@ object AuraController {
 
     /** Hold-to-share press: tag on with no time limit until [endHold]. */
     fun startHold(context: Context): ActivationResult {
-        val result = activate(context, durationSeconds = 0)
+        val result = activate(context, durationSeconds = 0, notify = false)
         if (result == ActivationResult.Activated) heldByHand = true
         return result
     }
@@ -103,7 +104,7 @@ object AuraController {
         val url = UrlNormalizer.normalize(input) ?: return null
         val store = AuraStore.get(context)
         store.setUrl(url)
-        if (store.current().isLive()) AuraNotifications.showActive(context.applicationContext, store.current())
+        if (store.current().isLive() && !heldByHand) AuraNotifications.showActive(context.applicationContext, store.current())
         return url
     }
 

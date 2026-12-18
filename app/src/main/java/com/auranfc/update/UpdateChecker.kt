@@ -32,7 +32,8 @@ object UpdateChecker {
 
     private const val LATEST_URL = "https://api.github.com/repos/ttttima/AuraNFC/releases/latest"
     private const val SUMS_NAME = "SHA256SUMS.txt"
-    private const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
+    // Short enough that a new release shows up the same day; GitHub allows 60 unauthenticated calls an hour.
+    private const val CHECK_INTERVAL_MS = 60 * 60 * 1000L
     private const val TIMEOUT_MS = 10_000
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

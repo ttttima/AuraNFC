@@ -72,12 +72,15 @@ fun AuraOrb(
     size: Dp = 240.dp,
     /** Hold-to-share: the button works by press-and-hold ([onHoldStart] / [onHoldEnd]) instead of tapping. */
     holdMode: Boolean = false,
+    /** A finger is holding the button right now and that is what turned the tag on. */
+    held: Boolean = false,
     onHoldStart: () -> Unit = {},
     onHoldEnd: () -> Unit = {},
 ) {
     val forever = expiresAt == 0L
-    // No countdown: full, pulsing ring.
-    val steady = forever || holdMode
+    // No countdown: full, pulsing ring. A tag the tile or side key turned on still shows its
+    // real countdown, even in hold mode.
+    val steady = forever || held
     val currentHoldStart by rememberUpdatedState(onHoldStart)
     val currentHoldEnd by rememberUpdatedState(onHoldEnd)
 
@@ -205,9 +208,9 @@ fun AuraOrb(
         }
         if (on > 0f) {
             Text(
-                countdownText(forever, holdMode, seconds),
+                countdownText(forever, held, seconds),
                 color = Color.Black,
-                fontSize = if (holdMode) 24.sp else 44.sp,
+                fontSize = if (held) 24.sp else 44.sp,
                 fontWeight = FontWeight.Light,
                 modifier = Modifier.alpha(on * dim),
             )
@@ -216,9 +219,9 @@ fun AuraOrb(
 }
 
 /** "Sharing" while held, "28" with a small "s", "4:59" from 60 seconds up, or "∞". */
-private fun countdownText(forever: Boolean, holdMode: Boolean, seconds: Int) = buildAnnotatedString {
+private fun countdownText(forever: Boolean, held: Boolean, seconds: Int) = buildAnnotatedString {
     when {
-        holdMode -> append("Sharing")
+        held -> append("Sharing")
         forever -> append("∞")
         seconds >= 60 -> append("${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}")
         else -> {

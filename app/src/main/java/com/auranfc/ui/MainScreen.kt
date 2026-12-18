@@ -103,28 +103,52 @@ fun MainScreen(state: AuraState) {
         return true
     }
 
+    /**
+     * Saves what is in the field before turning the tag on, so the tag always shares the link you
+     * see. An empty field means no link, even if an older one is still stored.
+     */
+    fun readyToShare(): Boolean {
+        focus.clearFocus()
+        if (input.isBlank()) { error = "Add a link first"; return false }
+        return save()
+    }
+
+    /** Shows why the tag didn't turn on (or clears the message if it did). */
+    fun report(result: ActivationResult) {
+        error = when (result) {
+            ActivationResult.Activated -> null
+            ActivationResult.NoUrl -> "Add a link first"
+            ActivationResult.NfcDisabled -> "Turn on NFC first"
+            ActivationResult.NfcUnavailable -> "This phone can't emulate NFC tags"
+        }
+    }
+
     fun toggle() {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         if (live) {
             AuraController.deactivate(context)
             return
         }
-        focus.clearFocus()
-        if (input.isNotBlank() && !save()) return
-        if (AuraController.activate(context) == ActivationResult.NoUrl) error = "Add a link first"
+        if (!readyToShare()) return
+        report(AuraController.activate(context))
     }
+
+    // True only while a finger is holding the button and that press turned the tag on.
+    var holding by remember { mutableStateOf(false) }
 
     /** Hold-to-share: finger down turns the tag on with no time limit. */
     fun holdStart() {
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        focus.clearFocus()
-        if (input.isNotBlank() && !save()) return
-        if (AuraController.startHold(context) == ActivationResult.NoUrl) error = "Add a link first"
+        if (!readyToShare()) return
+        val result = AuraController.startHold(context)
+        report(result)
+        holding = result == ActivationResult.Activated
     }
 
     /** Finger lifted or the touch was cancelled: tag off right away. */
     fun holdEnd() {
         AuraController.endHold(context)
+        holding = false
         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
@@ -148,6 +172,7 @@ fun MainScreen(state: AuraState) {
             activatedAt = state.activatedAt,
             onToggle = ::toggle,
             holdMode = state.holdToShare,
+            held = holding && live,
             onHoldStart = ::holdStart,
             onHoldEnd = ::holdEnd,
         )
